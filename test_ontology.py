@@ -40,6 +40,11 @@ class Case(unittest.TestCase):
         row = self.db.execute("SELECT sched_dep, main_cause FROM flight WHERE flight_number='55'").fetchone()
         self.assertEqual(row["sched_dep"], "00:05")
         self.assertIsNone(row["main_cause"])
+        # 上一段航班：1 月 2 日这班从 JFK 出发，但同一架飞机前一班落在 LAX，接不上，所以不连
+        prev = dict(self.db.execute("SELECT flight_id, prev_flight_id FROM flight").fetchall())
+        self.assertIsNone(prev["2015-01-02_AA100_JFK_0600"])
+        self.assertEqual(prev["2015-01-01_DL401_JFK_1300"], "2015-01-01_DL400_ATL_0900")
+        self.assertEqual(sum(v is not None for v in prev.values()), 3)
 
     def test_links(self):
         # 从一条警报出发，沿关系走到飞机，再走回这架飞机的所有航班
@@ -47,7 +52,14 @@ class Case(unittest.TestCase):
         flight_link = next(l for l in alert["links"] if l["label"] == "对应航班")
         flight = app.get_object(self.db, "flight", flight_link["items"][0]["id"])
         labels = {l["label"] for l in flight["links"]}
-        self.assertEqual(labels, {"出发机场", "到达机场", "承运航空公司", "执飞飞机", "这班航班的警报"})
+        self.assertEqual(labels, {"出发机场", "到达机场", "承运航空公司", "执飞飞机", "这班航班的警报",
+                                  "同一架飞机的上一段航班", "同一架飞机的下一段航班"})
+        # 这班是 N101AA 当天第二段：上一段是 JFK→ORD，下一段是 DFW→LAX
+        by_label = {l["label"]: l for l in flight["links"]}
+        self.assertEqual([i["id"] for i in by_label["同一架飞机的上一段航班"]["items"]],
+                         ["2015-01-01_AA100_JFK_0600"])
+        self.assertEqual([i["id"] for i in by_label["同一架飞机的下一段航班"]["items"]],
+                         ["2015-01-01_AA20_DFW_1400"])
         plane = next(l for l in flight["links"] if l["label"] == "执飞飞机")["items"][0]["id"]
         self.assertEqual(plane, "N101AA")
         flown = app.get_object(self.db, "aircraft", plane)["links"][0]

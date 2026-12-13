@@ -66,6 +66,7 @@ OBJECT_TYPES = {
             "cancelled": ("int", "1 = 取消"),
             "distance": ("int", "航程（英里）"),
             "main_cause": ("text", "延误主因：数据里五类延误分钟数中最大的那类"),
+            "prev_flight_id": ("text", "同一架飞机的上一段航班的编号，找不到就为空"),
         },
     },
     "flight_alert": {
@@ -98,6 +99,11 @@ LINK_TYPES = [
      "cn": "执飞飞机", "reverse_cn": "这架飞机飞过的航班"},
     {"from": "flight_alert", "fk": "flight_id", "to": "flight",
      "cn": "对应航班", "reverse_cn": "这班航班的警报"},
+    # 这条关系两头都是航班（对象自己连自己，Foundry 里也允许）。
+    # "上一段"怎么算见 load.py：同一架飞机、按计划起飞时间紧挨着的前一班，
+    # 而且它落地的机场必须就是这一班出发的机场。
+    {"from": "flight", "fk": "prev_flight_id", "to": "flight",
+     "cn": "同一架飞机的上一段航班", "reverse_cn": "同一架飞机的下一段航班"},
 ]
 
 # 动作 = 用户能对对象做的、带规则的修改。规则的实现在 actions.py。

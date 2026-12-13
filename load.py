@@ -69,14 +69,33 @@ def build(raw, db_path, start, end):
                 tails.add(tail)
             cause_minutes = {cn: _int(r.get(col)) or 0 for col, cn in CAUSES.items()}
             top = max(cause_minutes, key=cause_minutes.get)
-            rows.append((
-                f"{date}_{r['AIRLINE']}{r['FLIGHT_NUMBER']}_{origin}_{hhmm}",
-                date, r["AIRLINE"], r["FLIGHT_NUMBER"], tail, origin, dest,
-                f"{hhmm[:2]}:{hhmm[2:]}", _int(r["DEPARTURE_DELAY"]), _int(r["ARRIVAL_DELAY"]),
-                _int(r["CANCELLED"]) or 0, _int(r["DISTANCE"]),
-                top if cause_minutes[top] > 0 else None))
+            rows.append({
+                "flight_id": f"{date}_{r['AIRLINE']}{r['FLIGHT_NUMBER']}_{origin}_{hhmm}",
+                "date": date, "airline": r["AIRLINE"], "flight_number": r["FLIGHT_NUMBER"],
+                "tail_number": tail, "origin": origin, "destination": dest,
+                "sched_dep": f"{hhmm[:2]}:{hhmm[2:]}",
+                "dep_delay": _int(r["DEPARTURE_DELAY"]), "arr_delay": _int(r["ARRIVAL_DELAY"]),
+                "cancelled": _int(r["CANCELLED"]) or 0, "distance": _int(r["DISTANCE"]),
+                "main_cause": top if cause_minutes[top] > 0 else None,
+                "prev_flight_id": None})
+
+    # 算每班航班的"上一段"：把同一架飞机的航班按计划起飞时间排好，前后两班挨着的就是上下段。
+    # 两种情况不连：取消的航班（没真飞）；上一班落地的机场不是这一班出发的机场
+    # （说明中间缺了一段数据，硬连起来是错的）。
+    by_tail = {}
+    for row in rows:
+        if row["tail_number"] and not row["cancelled"]:
+            by_tail.setdefault(row["tail_number"], []).append(row)
+    for legs in by_tail.values():
+        legs.sort(key=lambda x: (x["date"], x["sched_dep"]))
+        for prev, cur in zip(legs, legs[1:]):
+            if prev["destination"] == cur["origin"]:
+                cur["prev_flight_id"] = prev["flight_id"]
+
+    cols = list(ontology.OBJECT_TYPES["flight"]["properties"])   # 列的顺序照本体里属性的顺序
     before = db.total_changes
-    db.executemany("INSERT OR IGNORE INTO flight VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    db.executemany(f"INSERT OR IGNORE INTO flight VALUES ({','.join('?' * len(cols))})",
+                   [[row[c] for c in cols] for row in rows])
     loaded = db.total_changes - before
     duplicate = len(rows) - loaded
     db.executemany("INSERT INTO aircraft VALUES (?)", [(t,) for t in sorted(tails)])
@@ -98,7 +117,7 @@ def build(raw, db_path, start, end):
             f"NOT EXISTS (SELECT 1 FROM {link['to']} b WHERE b.{pk} = a.{link['fk']})").fetchone()[0]
         if bad:
             sys.exit(f"关系「{link['cn']}」有 {bad} 行找不到对应的{ontology.OBJECT_TYPES[link['to']]['cn']}")
-    print("  5 条关系全部能连上")
+    print(f"  {len(ontology.LINK_TYPES)} 条关系全部能连上")
     db.close()
 
 
