@@ -1,0 +1,5 @@
+aviation.db
+__pycache__/
+data/raw/*.csv
+.DS_Store
+.gstack/

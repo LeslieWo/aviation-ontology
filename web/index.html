@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>航班警报 · 航空本体</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1c2127; --mute:#5f6b7c; --line:#d3d8de; --bg:#f6f7f9; --card:#fff; --blue:#2d72d2; --red:#cd4246; --green:#238551; --amber:#c87619; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 -apple-system, "PingFang SC", "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#1c2127; color:#fff; padding:10px 20px; display:flex; gap:24px; align-items:baseline; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header button { background:none; border:0; color:#abb3bf; font:inherit; cursor:pointer; padding:4px 0; border-bottom:2px solid transparent; }
+  header button.on { color:#fff; border-color:var(--blue); }
+  main { display:grid; grid-template-columns: 420px 1fr; height:calc(100vh - 45px); }
+  #inbox { border-right:1px solid var(--line); background:var(--card); overflow:auto; }
+  #view { overflow:auto; padding:20px 28px; }
+  .tabs { display:flex; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); }
+  .tabs button { flex:1; padding:10px 4px; border:0; background:none; font:inherit; color:var(--mute); cursor:pointer; border-bottom:2px solid transparent; }
+  .tabs button.on { color:var(--ink); border-color:var(--blue); font-weight:600; }
+  .row { padding:10px 16px; border-bottom:1px solid #eceef1; cursor:pointer; }
+  .row:hover { background:#f0f4fa; } .row.on { background:#e5eefb; }
+  .row b { font-variant-numeric:tabular-nums; }
+  .small { color:var(--mute); font-size:12px; }
+  .tag { display:inline-block; padding:0 7px; border-radius:3px; font-size:12px; background:#e5e8eb; color:#404854; margin-left:6px; }
+  .tag.高 { background:#fbe3e3; color:var(--red); } .tag.中 { background:#fbefd9; color:var(--amber); } .tag.低 { background:#dff2e7; color:var(--green); }
+  h2 { font-size:20px; margin:0 0 2px; } h3 { font-size:13px; text-transform:none; color:var(--mute); margin:24px 0 8px; font-weight:600; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:4px; }
+  table { border-collapse:collapse; width:100%; } td { padding:6px 12px; border-bottom:1px solid #eceef1; vertical-align:top; }
+  tr:last-child td { border-bottom:0; } td.k { color:var(--mute); width:40%; }
+  a.obj { color:var(--blue); cursor:pointer; text-decoration:none; } a.obj:hover { text-decoration:underline; }
+  .linkrow { padding:6px 12px; border-bottom:1px solid #eceef1; } .linkrow:last-child { border-bottom:0; }
+  .actions { display:grid; gap:10px; padding:12px; }
+  .actions div { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .actions label { width:84px; color:var(--mute); }
+  input, select { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:3px; min-width:0; }
+  input { flex:1; }
+  button.do { font:inherit; padding:5px 12px; border:1px solid var(--blue); background:var(--blue); color:#fff; border-radius:3px; cursor:pointer; }
+  #msg { padding:0 12px 12px; } #msg.bad { color:var(--red); } #msg.good { color:var(--green); }
+  .crumb { color:var(--mute); font-size:12px; margin-bottom:10px; }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; height:auto; } #inbox { max-height:45vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>航空本体</h1>
+  <button id="nav-work" class="on">警报收件箱</button>
+  <button id="nav-onto">本体长什么样</button>
+</header>
+<main>
+  <section id="inbox"><div class="tabs" id="tabs"></div><div id="list"></div></section>
+  <section id="view"><p class="small">从左边选一条警报。</p></section>
+</main>
+<script>
+const $ = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  for (const k of kids) e.append(k);
+  return e;
+};
+const api = (path, body) => fetch(path, body && {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
+let status = "待处理", current = null;
+
+async function loadInbox() {
+  const data = await api("/api/alerts?status=" + encodeURIComponent(status));
+  const tabs = document.getElementById("tabs"); tabs.replaceChildren();
+  for (const s of ["待处理", "处理中", "已处理"]) {
+    const b = $("button", {textContent: `${s} ${data.counts[s] || 0}`, className: s === status ? "on" : ""});
+    b.onclick = () => { status = s; loadInbox(); };
+    tabs.append(b);
+  }
+  const list = document.getElementById("list"); list.replaceChildren();
+  if (!data.alerts.length) list.append($("p", {className: "small", style: "padding:16px", textContent: "这一栏是空的。"}));
+  for (const a of data.alerts) {
+    const row = $("div", {className: "row" + (current === a.alert_id ? " on" : "")},
+      $("div", {}, $("b", {textContent: `延误 ${a.delay_minutes} 分钟`}),
+        a.priority ? $("span", {className: "tag " + a.priority, textContent: a.priority}) : ""),
+      $("div", {className: "small", textContent: a.flight}),
+      $("div", {className: "small", textContent: `主因：${a.main_cause || "数据没给"}` + (a.assignee ? ` · 负责人：${a.assignee}` : "")}));
+    row.onclick = () => show("flight_alert", a.alert_id);
+    list.append(row);
+  }
+}
+
+async function show(type, id, flash) {
+  const o = await api(`/api/object?type=${type}&id=${encodeURIComponent(id)}`);
+  const view = document.getElementById("view"); view.replaceChildren();
+  if (o.error) return view.append($("p", {textContent: o.error}));
+  if (type === "flight_alert") { current = id; loadInbox(); }
+  view.append($("div", {className: "crumb", textContent: "对象类型：" + o.type_cn}), $("h2", {textContent: o.title}));
+
+  view.append($("h3", {textContent: "属性"}));
+  const t = $("table");
+  for (const p of o.properties)
+    t.append($("tr", {}, $("td", {className: "k", textContent: p.desc}), $("td", {textContent: p.value ?? "（空）"})));
+  view.append($("div", {className: "card"}, t));
+
+  for (const l of o.links) {
+    view.append($("h3", {textContent: `关系：${l.label}` + (l.count > l.items.length ? `（共 ${l.count} 个，显示前 ${l.items.length} 个）` : l.count > 1 ? `（${l.count} 个）` : "")}));
+    const box = $("div", {className: "card"});
+    if (!l.items.length) box.append($("div", {className: "linkrow small", textContent: "没有"}));
+    for (const it of l.items) {
+      const a = $("a", {className: "obj", textContent: it.title});
+      a.onclick = () => show(l.type, it.id);
+      box.append($("div", {className: "linkrow"}, a, it.subtitle ? $("span", {className: "small", textContent: "  " + it.subtitle}) : ""));
+    }
+    view.append(box);
+  }
+  if (type === "flight_alert") await actionPanel(view, id, flash);
+}
+
+async function actionPanel(view, id, flash) {
+  view.append($("h3", {textContent: "动作"}));
+  const pri = $("select", {}, ...["高", "中", "低"].map(p => $("option", {textContent: p})));
+  const who = $("input", {placeholder: "负责人名字"}), note = $("input", {placeholder: "处理结论"});
+  const run = async (action, params) => {
+    const r = await api("/api/action", {action, alert_id: id, params});
+    show("flight_alert", id, r.ok ? {good: "已执行。"} : {bad: "被规则拒绝：" + r.error});
+  };
+  const btn = (text, fn) => { const b = $("button", {className: "do", textContent: text}); b.onclick = fn; return b; };
+  const msg = $("div", {id: "msg", className: flash ? Object.keys(flash)[0] : "", textContent: flash ? Object.values(flash)[0] : ""});
+  view.append($("div", {className: "card"}, $("div", {className: "actions"},
+    $("div", {}, $("label", {textContent: "定优先级"}), pri, btn("执行", () => run("set_priority", {priority: pri.value}))),
+    $("div", {}, $("label", {textContent: "分配负责人"}), who, btn("执行", () => run("assign", {assignee: who.value}))),
+    $("div", {}, $("label", {textContent: "标记已处理"}), note, btn("执行", () => run("resolve", {note: note.value})))), msg));
+  const log = await api("/api/log?alert_id=" + encodeURIComponent(id));
+  view.append($("h3", {textContent: "动作记录"}));
+  const box = $("div", {className: "card"});
+  if (!log.length) box.append($("div", {className: "linkrow small", textContent: "还没有人对这条警报做过动作。"}));
+  for (const e of log) box.append($("div", {className: "linkrow", textContent: `${e.at.replace("T", " ")}  ${e.actor}  ${e.action}  ${e.params}`}));
+  view.append(box);
+}
+
+async function showOntology() {
+  const o = await api("/api/ontology");
+  const view = document.getElementById("view"); view.replaceChildren();
+  view.append($("h2", {textContent: "本体长什么样"}),
+    $("p", {className: "small", textContent: `全部来自 ontology.py。警报规则：到达延误 ≥ ${o.alert_rule} 分钟的航班生成一条警报。`}));
+  view.append($("h3", {textContent: "对象类型"}));
+  for (const [k, t] of Object.entries(o.object_types)) {
+    const tb = $("table");
+    for (const [p, d] of Object.entries(t.properties)) tb.append($("tr", {}, $("td", {className: "k", textContent: p + (p === t.pk ? "（主键）" : "")}), $("td", {textContent: d[1]})));
+    view.append($("p", {}, $("b", {textContent: `${t.cn}  ${k}`})), $("div", {className: "card"}, tb));
+  }
+  view.append($("h3", {textContent: "关系类型"}));
+  const lt = $("table");
+  for (const l of o.link_types) lt.append($("tr", {}, $("td", {className: "k", textContent: `${o.object_types[l.from].cn} → ${o.object_types[l.to].cn}`}), $("td", {textContent: `${l.cn}（靠 ${l.from}.${l.fk} 连过去）`})));
+  view.append($("div", {className: "card"}, lt));
+  view.append($("h3", {textContent: "动作类型"}));
+  const at = $("table");
+  for (const a of Object.values(o.action_types)) at.append($("tr", {}, $("td", {className: "k", textContent: a.cn}), $("td", {textContent: "规则：" + a.rule})));
+  view.append($("div", {className: "card"}, at));
+}
+
+const navWork = document.getElementById("nav-work"), navOnto = document.getElementById("nav-onto");
+navWork.onclick = () => { navWork.className = "on"; navOnto.className = ""; document.getElementById("view").replaceChildren($("p", {className: "small", textContent: "从左边选一条警报。"})); };
+navOnto.onclick = () => { navOnto.className = "on"; navWork.className = ""; showOntology(); };
+loadInbox();
+</script>
+</body>
+</html>
