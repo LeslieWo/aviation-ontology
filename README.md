@@ -1,95 +1,160 @@
-# 航空本体
+# Aviation Ontology
 
-一个用来学 Palantir Foundry 式本体的小项目。领域是航班延误，和 Foundry 官方文档、
-官方教程用的例子是同一个，所以这里的每个概念都能在官方材料里找到对应。
+A small project for learning Palantir Foundry style ontologies. The domain is flight delays, the same
+example Foundry's official documentation and tutorials use, so every concept here has a counterpart
+in the official material.
 
-全部代码约 700 行，只用 Python 标准库，没有要装的东西。
+The Python part is about 700 lines, plus three web pages (a table view, a toy sandbox and a design game).
+It uses only the Python standard library. There is nothing to install.
 
-## 它在解决什么问题
+## What problem it solves
 
-航班晚到了一个小时以上，就生成一条**警报**。有人要看这条警报、判断有多急、
-交给谁、最后写下怎么处理的。这就是全部的业务。
+When a flight arrives more than an hour late, an **alert** is raised. Someone has to look at the alert,
+judge how urgent it is, hand it to somebody, and finally write down how it was handled.
+That is the whole business.
 
-## 本体里有什么
+## What is in the ontology
 
-| 概念 | 这个项目里是什么 |
+| Concept | What it is in this project |
 |---|---|
-| 对象类型（5 个） | 航班、航空公司、机场、飞机、航班警报 |
-| 关系类型（6 条） | 航班→出发机场、航班→到达机场、航班→航空公司、航班→飞机、警报→航班、航班→同一架飞机的上一段航班 |
-| 动作类型（3 个） | 定优先级、分配负责人、标记已处理 |
+| Object types (5) | Flight, Airline, Airport, Aircraft, Flight alert |
+| Link types (6) | Flight -> origin airport, Flight -> destination airport, Flight -> airline, Flight -> aircraft, Alert -> flight, Flight -> previous leg of the same aircraft |
+| Action types (3) | Set priority, Assign, Resolve |
 
-航空公司、机场、航班来自 Kaggle 的真实数据。飞机和警报在原始数据里没有现成的表，
-是从航班推出来的：飞机是航班里出现过的每个机尾号，警报是到达延误 ≥ 60 分钟的每班航班。
+Airlines, airports and flights come from real Kaggle data. Aircraft and alerts have no ready-made table
+in the raw data. They are derived from flights: an aircraft is every tail number that appears on a flight,
+and an alert is every flight whose arrival delay is 60 minutes or more.
 
-## 怎么跑
-
-```sh
-make demo     # 先用自带的 10 班假航班跑通
-make test     # 跑测试
-make serve    # 打开 http://127.0.0.1:8920
-```
-
-换成真实数据：按 `data/raw/README.md` 把 Kaggle 的三个 CSV 放进 `data/raw/`，然后
+## How to run it
 
 ```sh
-make load                                   # 默认 2015 年 1 月第一周
-make load START=2015-03-01 END=2015-03-31   # 换日期
+make demo     # get it running first with the 10 bundled fake flights
+make test     # run the tests
+make serve    # open http://127.0.0.1:8920 (table view), http://127.0.0.1:8920/map (toy sandbox)
 ```
 
-## 按这个顺序读代码
+To switch to real data, put the three Kaggle CSVs into `data/raw/` as described in `data/raw/README.md`, then
 
-1. `ontology.py`  本体本身。5 个对象、6 条关系、3 个动作都定义在这一个文件里。
-2. `load.py`      原始 CSV 怎么变成对象。表结构是从 `ontology.py` 生成的，没有另写一份。
-3. `actions.py`   动作和直接改数据库的区别：先过规则，再留痕。
-4. `app.py`       界面后端。它不知道"航班连着机场"，只会照 `ontology.py` 里的关系去走。
-5. `web/index.html` 界面。
+```sh
+make load                                   # first week of January 2015 by default
+make load START=2015-03-01 END=2015-03-31   # other dates
+```
 
-## 一个值得亲手试的练习
+## Read the code in this order
 
-用 `make demo` 的数据，在界面里点开延误 120 分钟那条警报，它的主因写着"前序航班晚到"。
-然后沿着关系走：警报 → 对应航班 → 执飞飞机 → 这架飞机飞过的航班。
-你会看到同一架飞机当天早上第一段就因为天气晚了 95 分钟，后面两段都是被它拖晚的。
+1. `ontology.py`  The ontology itself. The 5 objects, 6 links and 3 actions are all defined in this one file.
+2. `load.py`      How the raw CSVs become objects. The table layout is generated from `ontology.py`; it is not written down a second time.
+3. `actions.py`   How an action differs from editing the database directly: rules first, then a trail.
+4. `app.py`       The UI backend. It does not know that "a flight connects to an airport"; it only walks the links in `ontology.py`.
+5. `web/index.html` The UI (table view). `web/map.html` is the toy sandbox, another way of looking at the same data.
 
-这一串点击在普通表格里要写三次关联查询。在本体里，它只是沿着关系走了三步，
-而且界面代码里没有为这条路径写过任何东西。
+## An exercise worth doing by hand
 
-### 换成真实数据再走一遍
+With the `make demo` data, open the alert "Delayed 120 min" in the UI. Its main cause reads "Late aircraft",
+which means the plane arrived late from its previous flight.
+Then walk the links: alert -> Flight -> Operating aircraft -> Flights flown by this aircraft.
+You will see that the same aircraft's first leg that morning was already 95 minutes late because of weather,
+and the two legs after it were dragged late by it.
 
-`make load` 之后（2015 年 1 月第一周：约 11 万班航班、4203 架飞机、12615 条警报），
-在收件箱里找「延误 477 分钟，F91277 PHL→MCO 2015-01-07」这条，同样走三步。
-你会看到机尾号 N928FR 的飞机 1 月 7 日飞了五段，从早上第一段起每段都晚 5 个小时以上，
-一路拖到晚上这一班。
+In ordinary tables that chain of clicks takes three join queries. In an ontology it is just three steps
+along the links, and nothing in the UI code was written for this particular path.
 
-还有一条更短的路：航班自己带着一条关系「同一架飞机的上一段航班」。在 F91277 这班上点它，
-一步就到拖累它的那一班；连点四次，可以一路倒回当天早上第一段。
-这条关系是后加的：只在 `ontology.py` 里加了一个属性和一条关系，在 `load.py` 里算出值，
-`app.py` 和界面一行没改，它就自己出现了。
+### Walk it again with real data
 
-"上一段"的算法：同一架飞机、按计划起飞时间紧挨着的前一班。取消的航班不算；
-上一班落地的机场如果不是这一班出发的机场，也不连（中间缺了数据，硬连是错的）。
-这一周 109911 班里有 101342 班连得上。
+After `make load` (first week of January 2015: about 110,000 flights, 4203 aircraft, 12615 alerts),
+find "Delayed 477 min, F91277 PHL→MCO 2015-01-07" in the inbox and take the same three steps.
+You will see that the aircraft with tail number N928FR flew five legs on January 7, every one of them
+more than 5 hours late from the first leg of the morning, dragging all the way to this evening flight.
 
-真实数据没有假数据那么整齐，有几件事要知道：
+There is also a shorter route: a flight carries its own link, "Previous leg of the same aircraft".
+Click it on F91277 and one step takes you to the flight that held it up; click it four times and you
+rewind all the way to the first leg of the morning.
+This link was added later. Only `ontology.py` gained a property and a link, and `load.py` works out
+the value. Not one line of `app.py` or the UI changed, and it simply appeared.
 
-- 这一周主因是"前序航班晚到"的警报有 6617 条，占全部警报的一半多。其中大约九成，
-  同一架飞机当天的上一段确实也晚了 15 分钟以上。剩下一成看不出来，常见原因是航司临时换了飞机：
-  数据里的机尾号是实际执飞的那架，而被等的可能是另一架。
-- 一架飞机的航班是按**计划**起飞时刻排的。晚了十几个小时的航班，实际起飞顺序会和列表顺序不一样。
-- "延误主因"只有到达延误 15 分钟以上的航班才有，其余航班这一栏是空的（原始数据就是这样）。
-- 收件箱只列延误最久的 200 条警报；一条关系最多列 200 个对象（比如一个大机场一周有几千班航班，
-  只会显示前 200 班，标题里会写总数）。
+How "previous leg" is worked out: same aircraft, the flight right before this one by scheduled departure.
+Cancelled flights do not count, and if the previous flight landed somewhere other than where this one
+departs, the two are not linked (data is missing in between, and forcing a link would be wrong).
+Of the 109911 flights this week, 101342 link to a previous leg.
 
-再试一次：不分配负责人，直接点"标记已处理"。动作会被规则拒绝，数据不变，记录里也不留痕。
+Real data is not as tidy as the fake data. A few things to know:
 
-## 和 Foundry 的差别
+- This week 6617 alerts have "Late aircraft" as the main cause, more than half of all alerts. For roughly
+  nine in ten of them, the same aircraft's previous leg that day really was 15 minutes late or more. For the
+  remaining one in ten you cannot see it; a common reason is that the airline swapped aircraft at the last
+  minute: the tail number in the data is the plane that actually flew, and the one being waited for may
+  have been a different plane.
+- An aircraft's flights are sorted by **scheduled** departure. For a flight that ran more than ten hours
+  late, the real departure order differs from the order in the list.
+- The main delay cause exists only for flights that arrived 15 minutes late or more. For all other
+  flights the property is empty (that is how the raw data is).
+- The inbox lists only the 200 alerts with the longest delays, and one link lists at most 200 objects
+  (a big airport has several thousand flights in a week; only the first 200 are shown and the heading
+  gives the total).
 
-这是一个教学用的缩小版，有几处是故意省掉的：
+One more thing to try: without assigning anyone, click "Resolve" straight away. The rule rejects the
+action, the data does not change, and nothing is added to the log.
 
-- 没有权限。Foundry 里谁能看哪个对象、谁能执行哪个动作都要配置。
-- 没有数据管道。这里一个脚本读完 CSV 就结束，Foundry 里是分层、可调度、可追溯的。
-- 数据是 2015 年的历史数据，警报是事后按规则推出来的，不是实时产生的。
-- 原始数据里 2015 年 10 月整个月（约 48.6 万班）的机场写的是数字编号而不是三字代码，
-  这些航班会被跳过并计数。所以 `make load START=2015-10-01 END=2015-10-31` 会得到 0 班。
-  其余 11 个月一班都不会因此被跳过。
+## Toy sandbox
 
-`data/fixture/` 里是手写的假数据，只为跑通和测试。
+After `make serve`, open http://127.0.0.1:8920/map . A map of the United States is the table top, and a
+day of flights flies across it at their actual times.
+
+| What is on the table | What the ontology calls it |
+|---|---|
+| Terminals, little planes, routes, liveries, lamps on top | Objects (airport, aircraft, flight, airline, alert) |
+| The "labels underneath" on the card when you open a toy | Properties |
+| The "skills" on the card; using one pulls a string to another toy | Links |
+| The "toolbox" on an alert's card | Actions |
+| The "lock" on a tool, which bounces the tool back when the rule is not met | Action rules |
+
+The lamp colour follows the alert status: red is Open, orange is In progress, green is Resolved.
+The red ring and number next to an airport show how many planes with an alert have reached their
+scheduled departure time and still have not left.
+
+The sandbox reads the same API as the table view. It also learns "what connects to what" only from the
+link list in `ontology.py`; the only things hard-coded in the page are drawing matters (which property is
+the latitude and longitude, which is the departure time).
+
+To draw this map the ontology gained a few properties. No object, link or action was added:
+
+- Airports gained latitude and longitude, taken straight from `airports.csv`. Three airports (ECP, PBG, UST)
+  have no coordinates in the raw data and are not drawn in the sandbox. Guam and American Samoa have the
+  wrong sign on their coordinates in the raw data, so the sandbox puts them directly into the "Pacific" inset.
+- Airports gained a time difference. Every time in the raw data is local time and there is no time zone
+  column, so `load.py` works the difference out from each flight's scheduled departure, scheduled arrival
+  and scheduled flying time.
+- Flights gained a scheduled arrival time.
+
+If port 8920 is taken, pick another one: `PORT=8921 python3 app.py`.
+
+## Design game
+
+Open http://127.0.0.1:8920/design . The sandbox shows a finished ontology running; this game goes the
+other way: starting from a one-sentence business description, you design the ontology yourself. There are
+five levels, and every step you get right adds a piece to the blueprint on the right.
+
+1. Find the objects: sort the things in the business into objects, properties and not yet.
+2. Pick the keys: whichever property you pick, the real data is checked on the spot for repeats.
+3. Pull the links: which end holds the string, and which property it hangs on.
+4. Add the locks: decide whether each operation should be allowed or blocked. A few questions can be
+   tried on the real data (a blocked operation changes no data).
+5. Your call: three trade-offs with no single right answer, all of them decisions actually made in this project.
+
+The correct answers for the first four levels are not written in the game page; they are read from
+`ontology.py`. Only the question wording, the wrong options and the explanations are written by hand.
+
+## How it differs from Foundry
+
+This is a scaled-down teaching version. A few things are left out on purpose:
+
+- No permissions. In Foundry, who can see which object and who can run which action all have to be configured.
+- No data pipeline. Here one script reads the CSVs and is done; in Foundry the pipeline is layered,
+  scheduled and traceable.
+- The data is historical, from 2015. Alerts are derived afterwards by a rule, not raised in real time.
+- For the whole of October 2015 (about 486,000 flights) the raw data writes airports as numeric IDs
+  instead of three-letter codes. Those flights are skipped and counted, so
+  `make load START=2015-10-01 END=2015-10-31` loads 0 flights. In the other 11 months no flight is
+  skipped for this reason.
+
+`data/fixture/` holds hand-written fake data, only for getting things running and for testing.

@@ -1,15 +1,18 @@
-"""把 Kaggle 的三个 CSV 变成本体里的五种对象，存进一个 SQLite 文件。
+"""Turn the three Kaggle CSV files into the five object types of the ontology
+and store them in one SQLite file.
 
-    python3 load.py                              # 读 data/raw/，默认只取 2015 年 1 月第一周
+    python3 load.py                              # reads data/raw/, first week of January 2015 by default
     python3 load.py --start 2015-03-01 --end 2015-03-31
-    python3 load.py --raw data/fixture           # 用自带的小样例（假数据，只为跑通）
+    python3 load.py --raw data/fixture           # the bundled tiny sample (fake data, just to get things running)
 
-航空公司、机场、航班直接来自 CSV。
-飞机和航班警报在 CSV 里没有现成的表，是从航班推出来的：
-  飞机     = 航班里出现过的每个机尾号
-  航班警报 = 到达延误 >= ALERT_DELAY_MINUTES 的每班航班
+Airlines, airports and flights come straight from the CSVs.
+Aircraft and flight alerts have no table of their own in the CSVs. They are
+derived from flights:
+  Aircraft     = every tail number that appears on a flight
+  Flight alert = every flight whose arrival delay >= ALERT_DELAY_MINUTES
 """
 import argparse
+import collections
 import csv
 import os
 import sqlite3
@@ -17,22 +20,33 @@ import sys
 
 import ontology
 
-CAUSES = {"AIR_SYSTEM_DELAY": "空管", "SECURITY_DELAY": "安检", "AIRLINE_DELAY": "航司自身",
-          "LATE_AIRCRAFT_DELAY": "前序航班晚到", "WEATHER_DELAY": "天气"}
+# CSV column -> the name we store as the flight's main delay cause.
+# "Late aircraft" means the plane arrived late from its previous flight.
+CAUSES = {"AIR_SYSTEM_DELAY": "Air system", "SECURITY_DELAY": "Security", "AIRLINE_DELAY": "Airline",
+          "LATE_AIRCRAFT_DELAY": "Late aircraft", "WEATHER_DELAY": "Weather"}
 
 
 def _int(s):
     return int(float(s)) if s not in ("", None) else None
 
 
+def _float(s):
+    return float(s) if s not in ("", None) else None
+
+
+def _minutes(hhmm):
+    """'0930' -> minute 570 counted from midnight"""
+    return int(hhmm[:2]) * 60 + int(hhmm[2:])
+
+
 def build(raw, db_path, start, end):
     for f in ("airlines.csv", "airports.csv", "flights.csv"):
         if not os.path.exists(os.path.join(raw, f)):
-            sys.exit(f"找不到 {os.path.join(raw, f)}。\n"
-                     "请从 Kaggle 的 2015 Flight Delays and Cancellations 下载 "
-                     "airlines.csv、airports.csv、flights.csv 放进 data/raw/，"
-                     "或者先跑 make demo 用自带小样例。")
-    for old in (db_path, db_path + "-journal"):   # 每次都从零重建，上次留下的一并清掉
+            sys.exit(f"Cannot find {os.path.join(raw, f)}.\n"
+                     "Download airlines.csv, airports.csv and flights.csv from Kaggle's "
+                     "2015 Flight Delays and Cancellations into data/raw/, "
+                     "or run make demo first to use the bundled sample.")
+    for old in (db_path, db_path + "-journal"):   # rebuild from scratch every time, clearing leftovers from the last run
         if os.path.exists(old):
             os.remove(old)
     db = sqlite3.connect(db_path)
@@ -43,13 +57,16 @@ def build(raw, db_path, start, end):
         db.executemany("INSERT INTO airline VALUES (?,?)",
                        [(r["IATA_CODE"], r["AIRLINE"]) for r in csv.DictReader(f)])
     with open(os.path.join(raw, "airports.csv"), newline="", encoding="utf-8-sig") as f:
-        db.executemany("INSERT INTO airport VALUES (?,?,?,?)",
-                       [(r["IATA_CODE"], r["AIRPORT"], r["CITY"], r["STATE"])
+        # The last column (time difference) stays empty for now; it can only be worked out after reading the flights (see below).
+        db.executemany("INSERT INTO airport VALUES (?,?,?,?,?,?,?)",
+                       [(r["IATA_CODE"], r["AIRPORT"], r["CITY"], r["STATE"],
+                         _float(r["LATITUDE"]), _float(r["LONGITUDE"]), None)
                         for r in csv.DictReader(f)])
     airports = {r[0] for r in db.execute("SELECT code FROM airport")}
 
     seen = skipped_airport = duplicate = 0
     rows, tails = [], set()
+    tz_votes = collections.defaultdict(collections.Counter)   # (origin, destination) -> how many times each time difference was seen
     with open(os.path.join(raw, "flights.csv"), newline="", encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             date = f"{int(r['YEAR']):04d}-{int(r['MONTH']):02d}-{int(r['DAY']):02d}"
@@ -57,31 +74,42 @@ def build(raw, db_path, start, end):
                 continue
             seen += 1
             origin, dest = r["ORIGIN_AIRPORT"], r["DESTINATION_AIRPORT"]
-            # 原始数据里 2015 年 10 月整个月（约 48.6 万班）机场写的是 5 位数字编号，
-            # 不是三字代码，和 airports.csv 对不上。这些航班连不到机场对象，所以不收，只计数。
-            # 其余 11 个月没有这个问题。
+            # For the whole of October 2015 (about 486,000 flights) the raw data writes airports
+            # as 5-digit numeric IDs instead of three-letter codes, so they do not match
+            # airports.csv. Those flights cannot link to an airport object, so we leave them
+            # out and only count them. The other 11 months do not have this problem.
             if origin not in airports or dest not in airports:
                 skipped_airport += 1
                 continue
             hhmm = r["SCHEDULED_DEPARTURE"].zfill(4)
+            arr_hhmm = r["SCHEDULED_ARRIVAL"].zfill(4) if r["SCHEDULED_ARRIVAL"] else None
+            # Every time in the data is local time and there is no time zone column, but it can
+            # be worked out: arrival time - departure time - scheduled flying minutes. The whole
+            # hours left over (or missing) are the time difference between the two airports.
+            if arr_hhmm and r["SCHEDULED_TIME"]:
+                gap = (_minutes(arr_hhmm) - _minutes(hhmm) - _int(r["SCHEDULED_TIME"])) % 1440
+                tz_votes[(origin, dest)][round((gap - 1440 if gap >= 720 else gap) / 60)] += 1
             tail = r["TAIL_NUMBER"] or None
             if tail:
                 tails.add(tail)
-            cause_minutes = {cn: _int(r.get(col)) or 0 for col, cn in CAUSES.items()}
+            cause_minutes = {name: _int(r.get(col)) or 0 for col, name in CAUSES.items()}
             top = max(cause_minutes, key=cause_minutes.get)
             rows.append({
                 "flight_id": f"{date}_{r['AIRLINE']}{r['FLIGHT_NUMBER']}_{origin}_{hhmm}",
                 "date": date, "airline": r["AIRLINE"], "flight_number": r["FLIGHT_NUMBER"],
                 "tail_number": tail, "origin": origin, "destination": dest,
                 "sched_dep": f"{hhmm[:2]}:{hhmm[2:]}",
+                "sched_arr": f"{arr_hhmm[:2]}:{arr_hhmm[2:]}" if arr_hhmm else None,
                 "dep_delay": _int(r["DEPARTURE_DELAY"]), "arr_delay": _int(r["ARRIVAL_DELAY"]),
                 "cancelled": _int(r["CANCELLED"]) or 0, "distance": _int(r["DISTANCE"]),
                 "main_cause": top if cause_minutes[top] > 0 else None,
                 "prev_flight_id": None})
 
-    # 算每班航班的"上一段"：把同一架飞机的航班按计划起飞时间排好，前后两班挨着的就是上下段。
-    # 两种情况不连：取消的航班（没真飞）；上一班落地的机场不是这一班出发的机场
-    # （说明中间缺了一段数据，硬连起来是错的）。
+    # Work out each flight's "previous leg": sort one aircraft's flights by scheduled
+    # departure, and two neighbours in that list are consecutive legs.
+    # Two cases are not linked: cancelled flights (they never flew), and a previous flight
+    # that landed somewhere other than where this one departs (a leg is missing from the
+    # data in between, so linking them would be wrong).
     by_tail = {}
     for row in rows:
         if row["tail_number"] and not row["cancelled"]:
@@ -92,7 +120,29 @@ def build(raw, db_path, start, end):
             if prev["destination"] == cur["origin"]:
                 cur["prev_flight_id"] = prev["flight_id"]
 
-    cols = list(ontology.OBJECT_TYPES["flight"]["properties"])   # 列的顺序照本体里属性的顺序
+    # Work out each airport's time difference: call the busiest airport 0, then spread out
+    # along the routes one airport at a time (its neighbours, their neighbours, and so on).
+    traffic = collections.Counter()
+    for row in rows:
+        traffic[row["origin"]] += 1
+        traffic[row["destination"]] += 1
+    near = collections.defaultdict(list)
+    for (o, d), votes in tz_votes.items():
+        hours = votes.most_common(1)[0][0]          # for one route, take the time difference seen most often
+        near[o].append((d, hours))
+        near[d].append((o, -hours))
+    tz, todo = {}, [code for code, _ in traffic.most_common(1)]
+    for code in todo:
+        tz[code] = 0
+    while todo:
+        a = todo.pop()
+        for b, hours in near[a]:
+            if b not in tz:
+                tz[b] = tz[a] + hours
+                todo.append(b)
+    db.executemany("UPDATE airport SET tz_hours = ? WHERE code = ?", [(h, c) for c, h in tz.items()])
+
+    cols = list(ontology.OBJECT_TYPES["flight"]["properties"])   # column order follows the property order in the ontology
     before = db.total_changes
     db.executemany(f"INSERT OR IGNORE INTO flight VALUES ({','.join('?' * len(cols))})",
                    [[row[c] for c in cols] for row in rows])
@@ -100,24 +150,26 @@ def build(raw, db_path, start, end):
     duplicate = len(rows) - loaded
     db.executemany("INSERT INTO aircraft VALUES (?)", [(t,) for t in sorted(tails)])
     db.execute("INSERT INTO flight_alert "
-               "SELECT 'A-' || flight_id, flight_id, arr_delay, '待处理', NULL, NULL, NULL "
-               "FROM flight WHERE arr_delay >= ?", (ontology.ALERT_DELAY_MINUTES,))
+               "SELECT 'A-' || flight_id, flight_id, arr_delay, ?, NULL, NULL, NULL "
+               "FROM flight WHERE arr_delay >= ?", (ontology.STATUSES[0], ontology.ALERT_DELAY_MINUTES))
     db.commit()
 
-    print(f"日期范围 {start} ~ {end}：读到 {seen} 班")
-    print(f"  机场代码对不上而跳过 {skipped_airport} 班，编号重复而跳过 {duplicate} 班")
+    print(f"Date range {start} to {end}: read {seen} flights")
+    print(f"  skipped {skipped_airport} with unknown airport codes, {duplicate} with a duplicate ID")
     for name, t in ontology.OBJECT_TYPES.items():
         n = db.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
-        print(f"  {t['cn']:<6} {n} 个")
-    # 完整性检查：每条关系的外键都必须能找到对方。找不到就说明本体和数据对不上。
+        print(f"  {t['label']:<13}{n}")
+    # Integrity check: every link's foreign key must find its target. If one does not,
+    # the ontology and the data disagree.
     for link in ontology.LINK_TYPES:
         pk = ontology.OBJECT_TYPES[link["to"]]["pk"]
         bad = db.execute(
             f"SELECT COUNT(*) FROM {link['from']} a WHERE a.{link['fk']} IS NOT NULL AND "
             f"NOT EXISTS (SELECT 1 FROM {link['to']} b WHERE b.{pk} = a.{link['fk']})").fetchone()[0]
         if bad:
-            sys.exit(f"关系「{link['cn']}」有 {bad} 行找不到对应的{ontology.OBJECT_TYPES[link['to']]['cn']}")
-    print(f"  {len(ontology.LINK_TYPES)} 条关系全部能连上")
+            sys.exit(f"Link '{link['label']}': {bad} rows point to a "
+                     f"{ontology.OBJECT_TYPES[link['to']]['label']} that does not exist")
+    print(f"  all {len(ontology.LINK_TYPES)} links connect")
     db.close()
 
 

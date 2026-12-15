@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toy sandbox | Aviation Ontology</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#2b2d42; --table:#f4ead7; --red:#e63946; --amber:#f4a261; --green:#2a9d8f; --blue:#457b9d; --card:#fffdf7; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--table); color:var(--ink);
+    font:14px/1.5 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; }
+  canvas { position:fixed; inset:0; width:100vw; height:100vh; cursor:grab; }
+  .toy { background:var(--card); border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink); }
+  button, select, input { font:inherit; color:inherit; }
+  .btn { background:#fff; border:2px solid var(--ink); border-radius:999px; padding:3px 12px; cursor:pointer; box-shadow:2px 2px 0 var(--ink); }
+  .btn:active { transform:translate(2px,2px); box-shadow:none; }
+  .btn.on { background:var(--ink); color:#fff; }
+  #top { position:fixed; left:14px; top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; max-width:calc(100vw - 420px); }
+  #top h1 { font-size:20px; margin:0 6px 0 0; }
+  #stat { font-size:13px; padding:3px 12px; }
+  #liv { position:fixed; left:14px; top:92px; display:flex; flex-direction:column; gap:4px; }
+  #liv .chip { display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer; background:#fff; border:2px solid var(--ink); border-radius:999px; padding:0 8px 0 3px; }
+  #liv i { width:14px; height:14px; border-radius:50%; border:2px solid var(--ink); display:inline-block; }
+  #card { position:fixed; right:14px; top:12px; bottom:86px; width:380px; overflow:auto; padding:14px 16px; }
+  #card h2 { margin:2px 0 0; font-size:19px; line-height:1.3; }
+  #card h3 { margin:18px 0 6px; font-size:13px; }
+  #card h3 small { font-weight:400; opacity:.7; }
+  .kind { display:inline-block; padding:0 10px; border-radius:999px; border:2px solid var(--ink); font-size:12px; font-weight:700; }
+  .trail { font-size:12px; margin-bottom:8px; line-height:2; }
+  .trail a { cursor:pointer; text-decoration:underline; } .trail em { font-style:normal; opacity:.65; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  td { padding:3px 6px; border-bottom:1px dashed #cfc6b3; vertical-align:top; } td.k { opacity:.7; width:52%; }
+  .skill { display:block; width:100%; text-align:left; margin:6px 0 0; padding:6px 12px; border-radius:12px; }
+  .skill b { float:right; }
+  .items { margin:4px 0 6px 10px; border-left:3px solid var(--ink); padding-left:8px; max-height:210px; overflow:auto; font-size:13px; }
+  .items a { display:block; cursor:pointer; padding:2px 0; } .items a:hover { text-decoration:underline; } .items span { opacity:.65; font-size:12px; }
+  .tool { border:2px solid var(--ink); border-radius:12px; padding:8px 10px; margin-top:8px; background:#fff; }
+  .tool .row { display:flex; gap:6px; align-items:center; margin-top:6px; } .tool input, .tool select { flex:1; min-width:0; border:2px solid var(--ink); border-radius:8px; padding:3px 8px; }
+  .tool .lock { font-size:12px; opacity:.75; }
+  .tool .out { font-size:13px; margin-top:6px; font-weight:700; } .tool .out.bad { color:var(--red); } .tool .out.good { color:var(--green); }
+  .shake { animation:shake .4s; } @keyframes shake { 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+  .pop { animation:pop .5s; } @keyframes pop { 0%{transform:scale(.96)} 50%{transform:scale(1.03)} 100%{transform:scale(1)} }
+  .log { font-size:12px; padding:2px 0; border-bottom:1px dashed #cfc6b3; }
+  #time { position:fixed; left:14px; right:14px; bottom:12px; padding:10px 16px; display:flex; gap:12px; align-items:center; }
+  #time input[type=range] { flex:1; accent-color:var(--red); }
+  #clock { font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; min-width:74px; }
+  #help { position:fixed; inset:0; background:rgba(43,45,66,.45); display:flex; align-items:center; justify-content:center; z-index:9; }
+  #help .toy { width:min(620px, 92vw); padding:22px 26px; max-height:90vh; overflow:auto; }
+  #help td { padding:6px 8px; } #help td:first-child { font-weight:700; white-space:nowrap; }
+  .small { font-size:12px; opacity:.75; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top">
+  <h1>Toy sandbox</h1>
+  <span id="dates"></span>
+  <button class="btn" id="b-alerts">Today's red lamps</button>
+  <button class="btn" id="b-help">How to read this table</button>
+  <a class="btn" href="/" style="text-decoration:none">Table view</a>
+  <a class="btn" href="/design" style="text-decoration:none">Design game</a>
+  <span class="btn" id="stat" style="cursor:default"></span>
+</div>
+<div id="liv"></div>
+<aside id="card" class="toy"></aside>
+<div id="time" class="toy">
+  <button class="btn" id="b-play">Pause</button>
+  <select id="speed" class="btn"><option value="5">Slow</option><option value="15" selected>Normal</option><option value="45">Fast</option></select>
+  <span id="clock">00:00</span>
+  <input type="range" id="scrub" min="0" max="1440" step="1">
+  <span class="small" id="tznote"></span>
+</div>
+<div id="help" hidden><div class="toy" id="helpbody"></div></div>
+<script>
+// Which properties this picture needs. Note: this only covers drawing matters such as
+// "which property is the longitude, which is the departure time".
+// "What connects to what" is not written here. It is all read from the link list in
+// /api/ontology, the same as the table view.
+const P = { flight: "flight", airport: "airport", airline: "airline", alert: "flight_alert",
+  origin: "origin", dest: "destination", lat: "lat", lon: "lon", tz: "tz_hours", date: "date",
+  schedDep: "sched_dep", schedArr: "sched_arr", depDelay: "dep_delay", arrDelay: "arr_delay", status: "status" };
+const LIVERY = ["#1d4ed8","#0e7490","#15803d","#b45309","#0f766e","#4d7c0f","#1e3a8a","#a16207","#0369a1","#166534","#7c2d12","#334155","#0891b2","#ca8a04"];
+const LAMP = ["#e63946", "#f4a261", "#2a9d8f"];           // alert lamps, in the order of the status list: red, orange, green
+
+const $ = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
+const api = (path, body) => fetch(path, body && {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
+const rowsToObjects = r => r.rows.map(row => Object.fromEntries(r.columns.map((c, i) => [c, row[i]])));
+const mins = s => +s.slice(0, 2) * 60 + +s.slice(3);
+const hhmm = t => { t = ((Math.round(t) % 1440) + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
+
+let O, airports = {}, airlines = {}, flights = [], byId = {}, curDate, hub = "";
+let t = 360, tMin = 0, tMax = 1440, tGoal = null, playing = true;
+let sel = null, trail = [], hl = null, hlAirport = null, hits = [];
+const cam = { x: 0, y: 0, s: 1 };
+const cv = document.getElementById("c"), ctx = cv.getContext("2d"), card = document.getElementById("card");
+
+// ---------- Turn latitude and longitude into a spot on the table. The mainland is laid out by real
+// position; Alaska, Hawaii and the rest are shrunk into small insets in the corners ----------
+const INSETS = [["Alaska", 66, 474, 154, 132], ["Hawaii", 256, 522, 96, 72], ["Pacific", 408, 548, 84, 52], ["Caribbean", 778, 548, 86, 56]];
+function place(lat, lon) {
+  if (lat == null || lon == null) return null;
+  // Guam and American Samoa: the raw data has the wrong sign on these two airports' coordinates
+  // (Guam is written as west longitude, Samoa as north latitude), so they are not placed by value
+  // but dropped straight into the "Pacific" inset. They are the only two airports in the table
+  // with a latitude below 17 degrees.
+  if (lat < 17) return lon < -160 ? [468, 580] : [432, 580];
+  if (lat > 51) return [150 + (lon + 152) * 0.469 * 5.5, 548 - (lat - 61) * 5.5];
+  if (lon < -150) return [300 + (lon + 157.5) * 0.94 * 14, 564 - (lat - 20.5) * 14];
+  if (lon > -68.5 && lat < 20) return [822 + (lon + 66) * 0.95 * 22, 578 - (lat - 18.2) * 22];
+  return [500 + (lon + 96) * 0.788 * 17, 285 - (lat - 38) * 17];
+}
+// The mainland outline, traced by hand in rough strokes, only so it looks like a toy baseboard
+const USA = [[48.4,-124.7],[49,-122.8],[49,-95.2],[48,-89.5],[46.5,-84.8],[45.3,-82.5],[43,-82.4],[42,-83.1],[42.8,-79],[43.6,-76.4],[45,-75],[45,-71.5],[47.4,-69.2],[47.1,-67.8],[44.8,-67],[43.6,-70.2],[42.6,-70.8],[41.7,-70],[41.3,-71.9],[40.6,-74],[38.9,-74.9],[36.9,-76],[35.2,-75.5],[33.9,-77.9],[32.7,-79.9],[32,-81.1],[30.4,-81.4],[28.4,-80.6],[26.8,-80],[25.6,-80.2],[25.1,-81.1],[26.1,-81.8],[27.8,-82.8],[30.1,-84],[29.7,-85.4],[30.3,-87.2],[30.2,-88.1],[29.1,-89.4],[29.7,-93.8],[29.3,-94.8],[27.6,-97.2],[25.9,-97.2],[27.5,-99.5],[29.3,-100.9],[29.8,-102.4],[29,-103.1],[31.8,-106.5],[31.8,-108.2],[31.3,-108.2],[31.3,-111.1],[32.5,-114.8],[32.5,-117.1],[33.8,-118.4],[34.6,-120.6],[36.6,-121.9],[37.8,-122.5],[40.4,-124.4],[42.8,-124.5],[46.2,-124]].map(p => place(p[0], p[1]));
+
+// ---------- Load the data ----------
+async function boot() {
+  O = await api("/api/ontology");
+  for (const a of rowsToObjects(await api(`/api/objects?type=${P.airport}`))) { a.pos = place(a[P.lat], a[P.lon]); airports[a[O.object_types[P.airport].pk]] = a; }
+  rowsToObjects(await api(`/api/objects?type=${P.airline}`)).forEach((a, i) => { a.color = LIVERY[i % LIVERY.length]; airlines[a[O.object_types[P.airline].pk]] = a; });
+  const liv = document.getElementById("liv");
+  for (const [code, a] of Object.entries(airlines)) { const c = $("div", {className: "chip", title: O.object_types[P.airline].label + ": " + a.name}, $("i"), code); c.firstChild.style.background = a.color; c.onclick = () => select(P.airline, code); liv.append(c); }
+  const dates = await api(`/api/values?type=${P.flight}&prop=${P.date}`);
+  const box = document.getElementById("dates");
+  for (const [d] of dates) { const b = $("button", {className: "btn", textContent: d.slice(5)}); b.dataset.d = d; b.onclick = () => loadDay(d); box.append(b, " "); }
+  await loadDay(dates.length > 3 ? dates[3][0] : dates[0][0]);
+  showHelp(); fit(); requestAnimationFrame(frame);
+}
+
+async function loadDay(date) {
+  curDate = date;
+  for (const b of document.querySelectorAll("#dates button")) b.className = "btn" + (b.dataset.d === date ? " on" : "");
+  const pk = O.object_types[P.flight].pk;
+  const raw = rowsToObjects(await api(`/api/objects?type=${P.flight}&prop=${P.date}&value=${date}`));
+  flights = []; byId = {};
+  for (const a of Object.values(airports)) a.n = 0;
+  for (const f of raw) {
+    const A = airports[f[P.origin]], B = airports[f[P.dest]];
+    if (!A || !B || !A.pos || !B.pos || f[P.arrDelay] == null || f[P.depDelay] == null || !f[P.schedArr]) continue;   // skip cancelled and diverted flights, and ones that cannot be placed on the map
+    f.A = A; f.B = B; f.id = f[pk];
+    f.s0 = mins(f[P.schedDep]) - A[P.tz] * 60;             // scheduled departure, converted to the shared clock
+    let s1 = mins(f[P.schedArr]) - B[P.tz] * 60; while (s1 <= f.s0) s1 += 1440;
+    f.t0 = f.s0 + f[P.depDelay]; f.t1 = Math.max(s1 + f[P.arrDelay], f.t0 + 15);                // actual departure, actual arrival
+    const dx = B.pos[0] - A.pos[0], dy = B.pos[1] - A.pos[1], d = Math.hypot(dx, dy) || 1;      // the route is drawn as an arc that bows upward
+    const up = dx > 0 ? 1 : -1; f.C = [(A.pos[0] + B.pos[0]) / 2 + dy / d * d * 0.16 * up, (A.pos[1] + B.pos[1]) / 2 - dx / d * d * 0.16 * up];
+    A.n++; B.n++; flights.push(f); byId[f.id] = f;
+  }
+  // Hang each alert on the flight it is about, matching on the property named in the "alert -> flight" link
+  const link = O.link_types.find(l => l.from === P.alert && l.to === P.flight);
+  for (const a of rowsToObjects(await api(`/api/objects?type=${P.alert}&prop=${link.fk}&starts=${date}`))) if (byId[a[link.fk]]) byId[a[link.fk]].alert = a;
+  hub = Object.keys(airports).filter(c => airports[c][P.tz] === 0).sort((a, b) => airports[b].n - airports[a].n)[0] || "";
+  document.getElementById("tznote").textContent = `Clock shows ${hub} local time`;
+  tMin = Math.floor(Math.min(...flights.map(f => f.t0)) / 60) * 60; tMax = Math.min(Math.max(...flights.map(f => f.t1)), 1440 + 540);
+  const sc = document.getElementById("scrub"); sc.min = tMin; sc.max = tMax; t = Math.max(tMin, 420); tGoal = null;
+}
+
+// ---------- How the ontology's links are used here ----------
+// Which of today's flights an object involves: a flight is just itself; for any other object, look for
+// a "flight -> it" link and, if there is one, find the flights through that property
+function flightsOf(type, id, props) {
+  if (type === P.flight) return byId[id] ? [byId[id]] : [];
+  const out = new Set();
+  for (const l of O.link_types) {
+    if (l.from === P.flight && l.to === type) flights.forEach(f => f[l.fk] === id && out.add(f));
+    if (l.from === type && l.to === P.flight && props && byId[props[l.fk]]) out.add(byId[props[l.fk]]);
+  }
+  return [...out];
+}
+const lampOf = f => f.alert ? LAMP[Math.max(0, O.statuses.indexOf(f.alert[P.status]))] : null;
+
+async function select(type, id, via) {
+  const obj = await api(`/api/object?type=${type}&id=${encodeURIComponent(id)}`);
+  if (obj.error) return;
+  const props = Object.fromEntries(obj.properties.map(p => [p.name, p.value]));
+  // Is this object's flight on another day? Switch to that day first
+  let day = type === P.flight ? props[P.date] : null;
+  for (const l of O.link_types) if (!day && l.from === type && l.to === P.flight && props[l.fk]) {
+    const f = await api(`/api/object?type=${P.flight}&id=${encodeURIComponent(props[l.fk])}`);
+    day = f.properties && f.properties.find(p => p.name === P.date).value;
+  }
+  if (day && day !== curDate) await loadDay(day);
+  const fl = flightsOf(type, id, props);
+  hl = fl.length ? new Set(fl.map(f => f.id)) : null;
+  hlAirport = type === P.airport ? id : null;
+  const at = trail.findIndex(n => n.type === type && n.id === id);
+  if (at >= 0) trail.length = at + 1; else if (via) trail.push({type, id, via, props}); else trail = [{type, id, props}];
+  sel = {type, id, obj, props};
+  if (fl.length === 1) { playing = false; tGoal = fl[0].t0 + (fl[0].t1 - fl[0].t0) * 0.5; syncPlay(); }
+  renderCard();
+}
+
+// ---------- The card on the right: pick a toy up and look at it ----------
+function renderCard(openLabel) {
+  card.replaceChildren();
+  if (!sel) { card.append($("h2", {textContent: "Click a toy"}), $("p", {textContent: "Click a plane, an airport, or an airline livery on the left. A plane with a red lamp on top is a flight that arrived " + O.alert_rule + " minutes late or more and got an alert."}), $("p", {className: "small", textContent: "Scroll to zoom. Hold and drag an empty spot to move the table."})); return; }
+  const o = sel.obj, T = O.object_types;
+  if (trail.length > 1) {
+    const tr = $("div", {className: "trail"}, "How you got here: ");
+    trail.forEach((n, i) => { if (n.via) tr.append($("em", {textContent: ` used "${n.via}" → `})); const a = $("a", {textContent: T[n.type].label}); a.onclick = () => select(n.type, n.id); tr.append(i === trail.length - 1 ? $("b", {textContent: T[n.type].label}) : a); });
+    card.append(tr);
+  }
+  card.append($("span", {className: "kind", textContent: "Toy: " + o.type_label}), $("h2", {textContent: o.title}));
+  card.append($("h3", {}, "Labels underneath ", $("small", {textContent: "the ontology calls these properties"})));
+  const tb = $("table");
+  for (const p of o.properties) tb.append($("tr", {}, $("td", {className: "k", textContent: p.desc}), $("td", {textContent: p.value ?? "(empty)"})));
+  card.append(tb);
+
+  card.append($("h3", {}, "Skills ", $("small", {textContent: "the ontology calls these links: which other toys this one can reach"})));
+  for (const l of o.links) {
+    const b = $("button", {className: "btn skill"}, l.label, $("b", {textContent: l.count === 1 ? "→" : String(l.count)}));
+    const list = $("div", {className: "items", hidden: true});
+    b.onclick = () => {
+      if (l.count === 1) return select(l.type, l.items[0].id, l.label);
+      list.hidden = !list.hidden; if (list.hidden) return;
+      // light up today's flights that are involved
+      const rev = O.link_types.find(x => x.reverse_label === l.label && x.to === sel.type && x.from === P.flight);
+      const ids = new Set(l.items.map(i => i.id));
+      const lit = rev ? flights.filter(f => f[rev.fk] === sel.id) : flights.filter(f => ids.has(f.id) || (f.alert && ids.has(f.alert[T[P.alert].pk])));
+      if (lit.length) hl = new Set(lit.map(f => f.id));
+    };
+    if (!l.count) { b.disabled = true; b.style.opacity = .45; }
+    if (l.count > l.items.length) list.append($("div", {className: "small", textContent: `${l.count} in total, the first ${l.items.length} are listed here. The ones lit up on the map are today's.`}));
+    for (const it of l.items) { const a = $("a", {}, it.title, " ", $("span", {textContent: it.subtitle || ""})); a.onclick = () => select(l.type, it.id, l.label); list.append(a); }
+    card.append(b, list);
+    if (openLabel === l.label && l.count > 1) list.hidden = false;
+  }
+
+  const tools = Object.entries(O.action_types).filter(([, a]) => a.on === sel.type);
+  if (tools.length) {
+    card.append($("h3", {}, "Toolbox ", $("small", {textContent: "the ontology calls these actions: data can only be changed with a tool, and each tool has a lock (a rule)"})));
+    for (const [key, a] of tools) {
+      const out = $("div", {className: "out"}), row = $("div", {className: "row"}), fields = {};
+      for (const [name, hint] of Object.entries(a.params)) fields[name] = hint.includes(" / ") ? $("select", {}, ...hint.split(" / ").map(v => $("option", {textContent: v.replace(/,.*/, "")}))) : $("input", {placeholder: hint});
+      const go = $("button", {className: "btn", textContent: "Use it"});
+      const box = $("div", {className: "tool"}, $("b", {textContent: a.label}), $("div", {className: "lock", textContent: "Lock: " + a.rule}), row, out);
+      row.append(...Object.values(fields), go);
+      go.onclick = async () => {
+        const r = await api("/api/action", {action: key, alert_id: sel.id, params: Object.fromEntries(Object.entries(fields).map(([k, e]) => [k, e.value]))});
+        if (!r.ok) { box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake"); out.className = "out bad"; out.textContent = "The lock bounced it back: " + r.error + ". No data changed and nothing was logged."; return; }
+        for (const f of flights) if (f.alert && f.alert[O.object_types[P.alert].pk] === sel.id) Object.assign(f.alert, r.alert);
+        await select(sel.type, sel.id); card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
+      };
+      card.append(box);
+    }
+    api("/api/log?alert_id=" + encodeURIComponent(sel.id)).then(log => {
+      card.append($("h3", {}, "Trail ", $("small", {textContent: "every successful use of a tool is written down: who, when, and what"})));
+      if (!log.length) card.append($("div", {className: "small", textContent: "Nobody has used a tool on it yet."}));
+      for (const e of log) card.append($("div", {className: "log", textContent: `${e.at.replace("T", " ")}  ${e.actor}  ${e.action}  ${e.params}`}));
+    });
+  }
+}
+
+function showAlerts() {
+  sel = null; trail = []; hl = null; hlAirport = null; card.replaceChildren();
+  const list = flights.filter(f => f.alert).sort((a, b) => b[P.arrDelay] - a[P.arrDelay]);
+  hl = new Set(list.map(f => f.id));
+  card.append($("h2", {textContent: `Red lamps on ${curDate}`}), $("p", {className: "small", textContent: `This day has ${list.length} alert lamps. The 60 longest delays are listed below. Click one to see its card.`}));
+  const box = $("div", {className: "items", style: "max-height:none"});
+  const pk = O.object_types[P.alert].pk;
+  for (const f of list.slice(0, 60)) { const a = $("a", {}, `${f[P.arrDelay]} min late  `, $("span", {textContent: `${f.id.split("_")[1]} ${f[P.origin]}→${f[P.dest]}  ${f.alert[P.status]}`})); a.onclick = () => select(P.alert, f.alert[pk]); box.append(a); }
+  card.append(box);
+}
+
+function showHelp() {
+  const T = O.object_types, body = document.getElementById("helpbody");
+  const tails = new Set(flights.map(f => f.tail_number)).size;
+  body.replaceChildren($("h2", {textContent: "How to read this table"}),
+    $("p", {textContent: `On the table are the ${flights.length} US domestic flights of ${curDate}. Drag the time bar at the bottom and they fly the day again at their actual times.`}),
+    $("table", {},
+      $("tr", {}, $("td", {textContent: "Toys"}), $("td", {textContent: `What the ontology calls objects. There are ${Object.keys(T).length} kinds: ${Object.values(T).map(x => x.label).join(", ")}.`})),
+      $("tr", {}, $("td", {textContent: "Terminals"}), $("td", {textContent: `${T[P.airport].label}s. The busier, the bigger. A red ring and a number next to one mean that many late planes should have left by now and are still stuck there.`})),
+      $("tr", {}, $("td", {textContent: "Little planes"}), $("td", {textContent: `A ${T[P.flight].label.toLowerCase()} in the air, painted in its ${T[P.airline].label.toLowerCase()}'s livery. ${tails} ${T.aircraft ? T.aircraft.label.toLowerCase() : "aircraft"} are flying today.`})),
+      $("tr", {}, $("td", {textContent: "Lamps on top"}), $("td", {textContent: `${T[P.alert].label}s. Only flights that arrive ${O.alert_rule} minutes late or more have one. ${O.statuses.map((s, i) => ["Red", "orange", "green"][i] + " means " + s).join(", ")}.`})),
+      $("tr", {}, $("td", {textContent: "Labels underneath"}), $("td", {textContent: "What the ontology calls properties. Click a toy and they show on the card to the right."})),
+      $("tr", {}, $("td", {textContent: "Skills"}), $("td", {textContent: `What the ontology calls links, ${O.link_types.length} in all. Using a skill pulls a string from one toy to another.`})),
+      $("tr", {}, $("td", {textContent: "Tools and locks"}), $("td", {textContent: `What the ontology calls actions and rules. There are ${Object.keys(O.action_types).length} tools, and only alert lamps can use them. A tool bounces back when the rule is not met.`}))),
+    $("p", {}, $("b", {textContent: "Try this first: "}), `Click "Today's red lamps" at the top and pick one. Then keep using skills on the card: first the link from the alert to its flight, then "${(O.link_types.find(l => l.from === P.flight && l.to === P.flight) || {}).label}", and watch where the red came from.`),
+    $("button", {className: "btn on", textContent: "Start", onclick: () => document.getElementById("help").hidden = true}));
+  document.getElementById("help").hidden = false;
+}
+
+// ---------- Drawing ----------
+const W = () => innerWidth, H = () => innerHeight;
+function fit() { const w = W() - 420, h = H() - 110; cam.s = Math.min(w / 1000, h / 640); cam.x = (w - 1000 * cam.s) / 2 + 10; cam.y = (h - 640 * cam.s) / 2 + 30; }
+const sx = p => [cam.x + p[0] * cam.s, cam.y + p[1] * cam.s];
+function where(f, at) {                                   // where a flight is at a given moment, and which way it points
+  const u = Math.min(1, Math.max(0, (at - f.t0) / (f.t1 - f.t0))), v = 1 - u, A = f.A.pos, B = f.B.pos, C = f.C;
+  return [v * v * A[0] + 2 * u * v * C[0] + u * u * B[0], v * v * A[1] + 2 * u * v * C[1] + u * u * B[1],
+          Math.atan2(2 * v * (C[1] - A[1]) + 2 * u * (B[1] - C[1]), 2 * v * (C[0] - A[0]) + 2 * u * (B[0] - C[0]))];
+}
+function plane(x, y, ang, s, fill) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath();
+  const half = k => { ctx.quadraticCurveTo(s * .9, k * s * .3, s * .2, k * s * .28); ctx.lineTo(-s * .2, k * s); ctx.lineTo(-s * .55, k * s); ctx.lineTo(-s * .3, k * s * .26); ctx.lineTo(-s * .8, k * s * .22); ctx.lineTo(-s * 1.05, k * s * .6); ctx.lineTo(-s * 1.3, k * s * .6); ctx.lineTo(-s * 1.1, 0); };
+  ctx.moveTo(s * 1.15, 0); half(-1); ctx.moveTo(s * 1.15, 0); half(1);
+  ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = Math.max(1, s * .16); ctx.strokeStyle = "#2b2d42"; ctx.lineJoin = "round"; ctx.stroke(); ctx.restore();
+}
+function board(pts, close) { ctx.beginPath(); pts.forEach((p, i) => { const q = sx(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); if (close) ctx.closePath(); }
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+function frame(now) {
+  const dpr = devicePixelRatio || 1;
+  if (cv.width !== W() * dpr || cv.height !== H() * dpr) { cv.width = W() * dpr; cv.height = H() * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (tGoal != null) { t += (tGoal - t) * 0.14; if (Math.abs(tGoal - t) < 0.5) { t = tGoal; tGoal = null; } }
+  else if (playing) { t += +document.getElementById("speed").value / 60; if (t > tMax) t = tMin; }
+  document.getElementById("scrub").value = t; document.getElementById("clock").textContent = hhmm(t);
+  const k = cam.s, pulse = 0.5 + 0.5 * Math.sin(now / 180);
+  hits = [];
+
+  // the table and the baseboard
+  ctx.fillStyle = "#f4ead7"; ctx.fillRect(0, 0, W(), H());
+  ctx.fillStyle = "rgba(43,45,66,.06)"; for (let y = 14; y < H(); y += 28) for (let x = 14 + (y / 28 % 2) * 14; x < W(); x += 28) ctx.fillRect(x, y, 3, 3);
+  ctx.lineJoin = "round";
+  ctx.save(); ctx.translate(5 * k, 6 * k); board(USA, true); ctx.fillStyle = "rgba(43,45,66,.35)"; ctx.fill(); ctx.restore();
+  board(USA, true); ctx.fillStyle = "#cfead6"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#2f6b4f"; ctx.stroke();
+  for (const [name, x, y, w, h] of INSETS) { const p = sx([x, y]); rr(p[0], p[1], w * k, h * k, 12 * k); ctx.fillStyle = "#dff1f7"; ctx.fill(); ctx.strokeStyle = "#2f6b4f"; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = "#2f6b4f"; ctx.font = `${Math.max(10, 11 * k)}px ui-rounded, sans-serif`; ctx.fillText(name, p[0] + 4 * k, p[1] - 5 * k); }
+
+  // the lit-up routes
+  if (hl && hl.size <= 400) for (const id of hl) { const f = byId[id]; if (!f) continue; const a = sx(f.A.pos), b = sx(f.B.pos), c = sx(f.C);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(c[0], c[1], b[0], b[1]); ctx.setLineDash([7, 6]); ctx.lineWidth = hl.size > 40 ? 1 : 2.5;
+    ctx.strokeStyle = f.alert ? "rgba(230,57,70,.8)" : f[P.arrDelay] >= 15 ? "rgba(214,120,40,.8)" : "rgba(43,45,66,.45)"; ctx.stroke(); ctx.setLineDash([]); }
+
+  // count: who is in the air, who is stuck at an airport
+  let air = 0, lamps = 0; const flying = [];
+  for (const a of Object.values(airports)) a.wait = 0;
+  for (const f of flights) {
+    if (f.alert && f.s0 <= t && t < f.t0) f.A.wait++;
+    if (f.t0 <= t && t <= f.t1) { air++; if (f.alert) lamps++; flying.push(f); }
+  }
+  document.getElementById("stat").textContent = `${air} in the air, ${lamps} with a lamp on`;
+
+  // terminals (kept as a function and drawn after the dots, so the dots do not cover them)
+  const drawAirports = () => { ctx.textAlign = "center";
+  for (const [code, a] of Object.entries(airports)) {
+    if (!a.pos || !a.n) continue;
+    const p = sx(a.pos), r = Math.min(15, 2.2 + Math.sqrt(a.n) * 0.42) * Math.min(1.8, Math.max(.8, k)), on = code === hlAirport;
+    if (a.wait) { ctx.beginPath(); ctx.arc(p[0], p[1], r + 5 + pulse * 5, 0, 7); ctx.fillStyle = `rgba(230,57,70,${.18 + pulse * .22})`; ctx.fill(); }
+    if (r < 5 && !on) { ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "#2b2d42"; ctx.stroke(); }
+    else {                                                 // a small building plus a control tower
+      rr(p[0] - r, p[1] - r * .55, r * 2, r * 1.1, r * .3); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = on ? 3.5 : 2; ctx.strokeStyle = on ? "#e63946" : "#2b2d42"; ctx.stroke();
+      rr(p[0] - r * .22, p[1] - r * 1.45, r * .44, r * .95, r * .1); ctx.fillStyle = "#fff"; ctx.fill(); ctx.stroke();
+      rr(p[0] - r * .42, p[1] - r * 1.75, r * .84, r * .42, r * .12); ctx.fillStyle = "#457b9d"; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#2b2d42"; ctx.font = `700 ${Math.max(9, r * .8)}px ui-rounded, sans-serif`; ctx.fillText(code, p[0], p[1] + r * .32);
+    }
+    if (a.wait >= 3) { ctx.beginPath(); ctx.arc(p[0] + r, p[1] - r, 8, 0, 7); ctx.fillStyle = "#e63946"; ctx.fill(); ctx.strokeStyle = "#2b2d42"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = "#fff"; ctx.font = "700 10px ui-rounded, sans-serif"; ctx.fillText(a.wait, p[0] + r, p[1] - r + 3.5); }
+    hits.push({x: p[0], y: p[1], r: Math.max(r, 7), type: P.airport, id: code, z: 0});
+  }
+  ctx.textAlign = "left"; };
+
+  // planes: on-time flights are small dots, 15 minutes late or more are orange dots, and only flights
+  // with an alert are drawn as planes with a lamp on top. Zoom the table in and the planes grow with it
+  const big = Math.min(2.6, Math.max(.75, Math.pow(k, .8)));
+  for (const pass of [0, 1, 2]) { if (pass === 1) drawAirports(); for (const f of flying) {
+    const lit = hl && hl.has(f.id), kind = lit ? 2 : f.alert ? 1 : 0;
+    if (kind !== pass) continue;
+    const w = where(f, t), p = sx(w), color = (airlines[f.airline] || {}).color || "#555";
+    const dim = hl && !lit ? .25 : 1; ctx.globalAlpha = dim;
+    if (!f.alert && !lit) { const late = f[P.arrDelay] >= 15, d = (late ? 2.2 : 1.3) * big; ctx.fillStyle = late ? "#e08a2e" : color; ctx.globalAlpha = dim * (late ? .9 : .5); ctx.beginPath(); ctx.arc(p[0], p[1], d, 0, 7); ctx.fill(); ctx.globalAlpha = 1; hits.push({x: p[0], y: p[1], r: 5, type: P.flight, id: f.id, z: 1}); continue; }
+    const s = (lit ? 8.5 : 4.6) * big;
+    plane(p[0], p[1], w[2], s, color);
+    const lamp = lampOf(f);
+    if (lamp) { const glow = lamp === LAMP[0] ? pulse : .3; ctx.beginPath(); ctx.arc(p[0], p[1] - s * 1.25, Math.max(4, s * (.6 + glow * .6)), 0, 7); ctx.fillStyle = lamp + "55"; ctx.fill();
+      ctx.beginPath(); ctx.arc(p[0], p[1] - s * 1.25, Math.max(2.4, s * .4), 0, 7); ctx.fillStyle = lamp; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "#2b2d42"; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    hits.push({x: p[0], y: p[1], r: s + 4, type: P.flight, id: f.id, z: 2 + kind});
+  } }
+
+  // the path you took: every skill you used leaves a string
+  const spot = n => { const fl = n.type === (sel && sel.type) && n.id === sel.id ? flightsOf(n.type, n.id, sel.props) : flightsOf(n.type, n.id, n.props);
+    if (n.type === P.airport && airports[n.id] && airports[n.id].pos) return sx(airports[n.id].pos);
+    if (!fl.length) return null; const f = fl.find(f => f.t0 <= t && t <= f.t1) || fl.filter(f => f.t1 < t).pop() || fl[0]; const w = where(f, t); const p = sx(w); return n.type === P.alert ? [p[0], p[1] - 14] : p; };
+  for (let i = 1; i < trail.length; i++) { const a = spot(trail[i - 1]), b = spot(trail[i]); if (!a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) < 6) continue;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineWidth = 3; ctx.strokeStyle = "#2b2d42"; ctx.setLineDash([2, 6]); ctx.lineCap = "round"; ctx.stroke(); ctx.setLineDash([]);
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; ctx.font = "700 11px ui-rounded, sans-serif"; const tw = ctx.measureText(trail[i].via).width;
+    rr(mx - tw / 2 - 7, my - 10, tw + 14, 20, 10); ctx.fillStyle = "#fffdf7"; ctx.fill(); ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = "#2b2d42"; ctx.fillText(trail[i].via, mx - tw / 2, my + 4); }
+  if (sel) { const p = spot({...sel}); if (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 20 + pulse * 4, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = "#2b2d42"; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]); } }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Mouse and buttons ----------
+let drag = null;
+cv.onmousedown = e => { drag = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false}; };
+onmousemove = e => { if (!drag) return; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true; cam.x = drag.cx + e.clientX - drag.x; cam.y = drag.cy + e.clientY - drag.y; };
+onmouseup = e => { const d = drag; drag = null; if (!d || d.moved || e.target !== cv) return;
+  const hit = hits.filter(h => Math.hypot(h.x - e.clientX, h.y - e.clientY) <= h.r).sort((a, b) => b.z - a.z || Math.hypot(a.x - e.clientX, a.y - e.clientY) - Math.hypot(b.x - e.clientX, b.y - e.clientY))[0];
+  if (hit) select(hit.type, hit.id); else { sel = null; trail = []; hl = null; hlAirport = null; renderCard(); } };
+cv.onwheel = e => { e.preventDefault(); const z = Math.exp(-e.deltaY * 0.0015), s = Math.min(8, Math.max(.4, cam.s * z)); cam.x = e.clientX - (e.clientX - cam.x) * s / cam.s; cam.y = e.clientY - (e.clientY - cam.y) * s / cam.s; cam.s = s; };
+const syncPlay = () => document.getElementById("b-play").textContent = playing ? "Pause" : "Play";
+document.getElementById("b-play").onclick = () => { playing = !playing; tGoal = null; syncPlay(); };
+document.getElementById("scrub").oninput = e => { t = +e.target.value; tGoal = null; };
+document.getElementById("b-alerts").onclick = showAlerts;
+document.getElementById("b-help").onclick = showHelp;
+onresize = fit;
+boot().then(() => renderCard());
+</script>
+</body>
+</html>

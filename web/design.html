@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ontology designer | Aviation Ontology</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#2b2d42; --table:#f4ead7; --red:#e63946; --amber:#f4a261; --green:#2a9d8f; --blue:#457b9d; --card:#fffdf7; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--table); color:var(--ink);
+    background-image:radial-gradient(rgba(43,45,66,.07) 2px, transparent 2px); background-size:28px 28px;
+    font:15px/1.6 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; }
+  .toy { background:var(--card); border:3px solid var(--ink); border-radius:16px; box-shadow:4px 4px 0 var(--ink); }
+  .btn { font:inherit; color:inherit; background:#fff; border:2px solid var(--ink); border-radius:999px; padding:4px 14px; cursor:pointer; box-shadow:2px 2px 0 var(--ink); text-decoration:none; display:inline-block; }
+  .btn:active { transform:translate(2px,2px); box-shadow:none; } .btn.on { background:var(--ink); color:#fff; }
+  header { display:flex; gap:10px; align-items:center; padding:12px 16px; flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0 8px 0 0; }
+  #levels { display:flex; gap:6px; } #levels span { border:2px solid var(--ink); border-radius:999px; padding:1px 10px; font-size:12px; background:#fff; opacity:.45; }
+  #levels span.now { opacity:1; background:var(--ink); color:#fff; } #levels span.done { opacity:1; background:var(--green); color:#fff; }
+  #score { margin-left:auto; font-weight:800; }
+  #wrap { display:grid; grid-template-columns:minmax(0, 1fr) 470px; gap:16px; padding:4px 16px 20px; align-items:start; }
+  #stage { padding:22px 26px; min-height:420px; }
+  #stage h2 { margin:0 0 6px; font-size:22px; } #stage .lv { font-size:12px; font-weight:700; opacity:.6; }
+  .q { font-size:17px; font-weight:700; margin:14px 0 4px; }
+  .thing { display:inline-block; font-size:24px; font-weight:800; padding:8px 22px; margin:10px 0; border:3px solid var(--ink); border-radius:14px; background:#fff; box-shadow:3px 3px 0 var(--ink); }
+  .opts { display:grid; gap:8px; margin-top:12px; }
+  .opt { font:inherit; color:inherit; text-align:left; padding:9px 14px; border:2px solid var(--ink); border-radius:12px; background:#fff; cursor:pointer; box-shadow:2px 2px 0 var(--ink); }
+  .opt:hover { background:#f7f1e3; } .opt.right { background:#d6f1ec; border-color:var(--green); } .opt.wrong { background:#fbe1e3; border-color:var(--red); opacity:.75; }
+  .say { margin-top:12px; padding:10px 14px; border-radius:12px; border:2px dashed var(--ink); background:#fff; }
+  .say.good b { color:var(--green); } .say.bad b { color:var(--red); }
+  .proof { margin-top:8px; padding:8px 12px; border-radius:10px; background:#eef4f8; border:2px solid var(--blue); font-size:14px; }
+  .next { margin-top:16px; }
+  .shake { animation:shake .4s; } @keyframes shake { 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+  #bp { padding:14px 16px; position:sticky; top:12px; } #bp h3 { margin:0; font-size:15px; } #bp p { margin:2px 0 6px; font-size:12px; opacity:.7; }
+  svg text { font-family:inherit; }
+  .small { font-size:13px; opacity:.75; }
+  @media (max-width: 980px) { #wrap { grid-template-columns:1fr; } #bp { position:static; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ontology designer</h1>
+  <div id="levels"></div>
+  <span id="score"></span>
+  <a class="btn" href="/map">Toy sandbox</a>
+  <a class="btn" href="/">Table view</a>
+</header>
+<div id="wrap">
+  <main id="stage" class="toy"></main>
+  <aside id="bp" class="toy"><h3>Your blueprint</h3><p>Every step you get right adds a piece. At the end it is the ontology this project really uses.</p><svg id="svg" viewBox="0 0 510 470" width="100%"></svg></aside>
+</div>
+<script>
+// This game teaches how to design an ontology. The correct answers are not written here.
+// They are read from /api/ontology, which is the design ontology.py really uses.
+// Only the question wording, the wrong options and the explanations are written by hand.
+const $ = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) e.append(k); return e; };
+const S = (tag, attrs = {}, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+const api = (path, body) => fetch(path, body && {method: "POST", body: JSON.stringify(body)}).then(r => r.json());
+const short = desc => desc.split(/[,:(]/)[0].trim();           // the start of a property description, used as its short name
+const lc = s => s.toLowerCase();
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmt = n => n.toLocaleString("en-US");
+
+const LEVELS = ["Find the objects", "Pick the keys", "Pull the links", "Add the locks", "Your call"];
+let O, T, steps = [], at = 0, score = 0, asked = 0;
+const bp = { objects: new Set(), keys: new Set(), links: new Set(), tools: new Set() };   // what is already lit on the blueprint
+const stage = document.getElementById("stage");
+
+// ---------- The blueprint on the right ----------
+function drawBlueprint() {
+  const svg = document.getElementById("svg"); svg.replaceChildren();
+  const names = Object.keys(T), pos = {};
+  // The object type with the most links goes in the middle and the rest sit around it, so the lines do not tangle
+  const degree = n => O.link_types.filter(l => l.from === n || l.to === n).length;
+  const hub = [...names].sort((a, b) => degree(b) - degree(a))[0], ring = names.filter(n => n !== hub);
+  pos[hub] = [220, 235];
+  ring.forEach((n, i) => { const a = -3 * Math.PI / 4 + i * 2 * Math.PI / ring.length; pos[n] = [220 + 150 * Math.cos(a), 235 + 165 * Math.sin(a)]; });
+  const seen = {};
+  O.link_types.forEach((l, i) => {
+    if (!bp.links.has(i)) return;
+    const a = pos[l.from], b = pos[l.to], pair = [l.from, l.to].sort().join(), k = seen[pair] = (seen[pair] || 0) + 1;
+    let d, lx, ly;
+    if (l.from === l.to) { d = `M ${a[0] + 50} ${a[1] - 10} C ${a[0] + 130} ${a[1] - 55}, ${a[0] + 130} ${a[1] + 55}, ${a[0] + 50} ${a[1] + 10}`; lx = a[0] + 172; ly = a[1]; }   // a link from an object type to itself loops out to the right, where there is empty space
+    else { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), off = (k - 1.5) * 64 * (k > 1 || O.link_types.filter(x => [x.from, x.to].sort().join() === pair).length > 1 ? 1 : 0);
+      lx = mx - dy / len * off; ly = my + dx / len * off; d = `M ${a[0]} ${a[1]} Q ${lx} ${ly} ${b[0]} ${b[1]}`; lx = (mx + lx) / 2; ly = (my + ly) / 2; }
+    svg.append(S("path", {d, fill: "none", stroke: "#2b2d42", "stroke-width": 2.5, "stroke-dasharray": "2 6", "stroke-linecap": "round"}));
+    const w = l.label.length * 5.9 + 14;
+    svg.append(S("rect", {x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 10, fill: "#fffdf7", stroke: "#2b2d42", "stroke-width": 1.5}), S("text", {x: lx, y: ly + 4, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "#2b2d42"}, l.label));
+  });
+  for (const n of names) {
+    const [x, y] = pos[n], on = bp.objects.has(n);
+    svg.append(S("rect", {x: x - 54, y: y - 22, width: 108, height: 44, rx: 12, fill: on ? "#fff" : "none", stroke: "#2b2d42", "stroke-width": on ? 3 : 1.5, "stroke-dasharray": on ? "" : "5 5", opacity: on ? 1 : .35}));
+    svg.append(S("text", {x, y: y + (on && bp.keys.has(n) ? -1 : 5), "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#2b2d42", opacity: on ? 1 : .35}, on ? T[n].label : "?"));
+    if (on && bp.keys.has(n)) svg.append(S("text", {x, y: y + 15, "text-anchor": "middle", "font-size": 10, fill: "#457b9d", "font-weight": 700}, "key: " + T[n].pk));
+    const tools = Object.entries(O.action_types).filter(([k, a]) => a.on === n && bp.tools.has(k));
+    tools.forEach(([, a], i) => { const w = a.label.length * 6.2 + 16, ty = y < 235 ? y - 46 - i * 22 : y + 28 + i * 22;    // tools sit on the outer side so they do not cover the lines
+      svg.append(S("rect", {x: x - w / 2, y: ty, width: w, height: 18, rx: 9, fill: "#f4a261", stroke: "#2b2d42", "stroke-width": 1.5}), S("text", {x, y: ty + 13, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#2b2d42"}, a.label)); });
+  }
+}
+
+// ---------- Shared parts for asking questions ----------
+function head(level, title) {
+  stage.replaceChildren($("div", {className: "lv", textContent: LEVELS[level] ? `Level ${level + 1}  ${LEVELS[level]}` : "Finished"}), $("h2", {textContent: title}));
+  [...document.getElementById("levels").children].forEach((e, i) => e.className = i < level ? "done" : i === level ? "now" : "");
+  document.getElementById("score").textContent = asked ? `Right first time: ${score} / ${asked}` : "";
+}
+function next(label = "Next") { const b = $("button", {className: "btn on next", textContent: label}); b.onclick = () => { at++; steps[at](); scrollTo(0, 0); }; stage.append(b); b.focus(); }
+function page(level, title, paragraphs, label = "Start this level") { head(level, title); for (const p of paragraphs) stage.append($("p", {textContent: p})); next(label); }
+
+// One multiple-choice question. Each option has: label (its text), ok (is it right), and why (what to say
+// after it is picked; this can be a function, used to look something up in the real data on the spot)
+function ask(level, title, body, options, onRight) {
+  head(level, title); body(stage);
+  const box = $("div", {className: "opts"}), say = $("div"); let tries = 0, done = false; asked++;
+  for (const o of options) {
+    const b = $("button", {className: "opt", textContent: o.label});
+    b.onclick = async () => {
+      if (done) return; tries++;
+      const why = typeof o.why === "function" ? await o.why() : o.why;
+      say.replaceChildren($("div", {className: "say " + (o.ok ? "good" : "bad")}, $("b", {textContent: o.ok ? "Right." : "Think again."}), " ", ...(Array.isArray(why) ? why : [why])));
+      if (!o.ok) { b.classList.add("wrong"); stage.classList.remove("shake"); void stage.offsetWidth; stage.classList.add("shake"); return; }
+      done = true; b.classList.add("right"); if (tries === 1) score++;
+      document.getElementById("score").textContent = `Right first time: ${score} / ${asked}`;
+      if (onRight) onRight(say); drawBlueprint(); next();
+    };
+    box.append(b);
+  }
+  stage.append(box, say);
+}
+
+// ---------- The questions for the five levels ----------
+function build() {
+  const types = Object.entries(T);
+  const JOB = "look at alerts, set a priority, assign, close out";
+  // For some things, object or property are both defensible. It depends on what questions the business
+  // wants answered. These cards cannot have just one correct answer.
+  const BOTH = {
+    assignee: {
+      alt: "This design is completely sound, and it is how real systems usually do it: the assignee is an \"Employee\" object with a name, a department and a company. The alert stores only the employee ID, and a link runs across. Only then can you ask \"how many alerts does Wang have\" or \"which department has the biggest backlog\". This project simplified it to a name stored on the alert, because this business only needs to know who it was handed to.",
+      note: " That is only this project's simplification, though. If you needed to record the assignee's department or company, or wanted to ask \"how many alerts does Wang have\", it should be promoted to an object, with the alert storing an employee ID instead. Both designs are defensible."},
+    city: { soft: "In this project it is just one line of text on the airport card, so it was made a property. If the business needed to ask \"how many flights were late today across all of Chicago's airports\", the city would be worth promoting to an object. For now, go with what this project does." },
+    main_cause: { soft: "In this project it has only five fixed values and no information of its own, so it was made a property. If each cause later needed its own responsible department and handling playbook, it should be promoted to an object. For now, go with what this project does." },
+    priority: { soft: "It has only a handful of values and nothing else to say about itself. If each priority later came with rules such as a deadline for handling, it could be promoted to an object. For now, go with what this project does." },
+  };
+  // Level 1: what should be an object
+  steps.push(() => page(0, "First decide: which kinds of toys belong on the table", [
+    "The whole business fits in one sentence: when a flight arrives more than an hour late, an alert is raised; someone looks at the alert, sets a priority, hands it to somebody, and finally writes down how it was handled.",
+    "The first step in designing an ontology is to sort the things in that sentence into three piles: objects, properties, and not yet.",
+    "How to tell: if you can point at a thing and say \"this one\", it carries several pieces of information of its own, and other things point at it, it is an object. If the business only uses a single value of it, it is a property. If this business has no use for it, leave it out for now.",
+    "Note: object or property depends on what questions the business needs answered, not on the thing itself. Put the same thing in a different business and the answer may change. This level goes by this project's business, and for a few cards both answers count as right."]));
+  const cards = shuffle([
+    ...types.map(([k, t]) => ({name: t.label, kind: "obj", k, t})),
+    ...[["flight", "arr_delay"], ["aircraft", "tail_number"], ["airport", "city"], ["flight_alert", "priority"], ["flight_alert", "assignee"], ["flight", "main_cause"]]
+      .filter(([t, p]) => T[t] && T[t].properties[p]).map(([t, p]) => ({name: short(T[t].properties[p][1]), kind: "prop", owner: lc(T[t].label), p, ...(BOTH[p] || {})})),
+    {name: "Day of the week", kind: "skip", why: "The raw table really does have a \"day of week\" column, but it can be worked out from the date. Something you can work out does not need to be stored a second time. Stored twice, it may even end up disagreeing with the date."},
+    {name: "Minutes the plane spent taxiing", kind: "skip", why: `The raw table has this column, but the job here (${JOB}) never uses it. An ontology only holds what this business can use. Add it later if a use turns up.`}]);
+  for (const c of cards) steps.push(() => {
+    const n = c.t ? Object.keys(c.t.properties).length : 0;
+    const pointer = c.k && O.link_types.find(l => l.to === c.k);
+    const rightWhy = c.kind === "obj" ? `You can point at one ${lc(c.name)} and say "this one", and in this project it has ${n} ${n === 1 ? "property" : "properties"} of its own` + (pointer ? `, and ${lc(T[pointer.from].label)}s point at it.` : ".")
+        + (c.k === "aircraft" ? " Note that the raw data has no aircraft table at all. It is only a tail number column in the flights table. Pulling it out as an object is what lets you ask \"which other flights did this aircraft fly today\"." : "")
+        + (c.k === "flight_alert" ? ` The raw data has no alerts either. They are derived from flights by a rule (arriving ${O.alert_rule} minutes late or more). An object does not have to come from a ready-made table.` : "")
+      : c.kind === "prop" ? `In this project it is a property of the ${c.owner}: this business only uses that one value.` + (c.note || "") + (c.p === "tail_number" ? " It is also the primary key of the aircraft object, which the next level covers." : "") + (c.p === "main_cause" ? " If each cause later needs its own responsible department and handling playbook, promote it to an object then." : "")
+      : c.why;
+    const wrong = pick => c.kind === "obj" ? (pick === "prop" ? `"${c.name}" is more than one value. It carries ${n} ${n === 1 ? "piece" : "pieces"} of information, and as a single column of text there would be nowhere to put them.` : "This business cannot do without it, so it cannot be left out.")
+      : c.kind === "prop" ? (pick === "obj" ? (c.soft || `In this business, "${c.name}" is just one value of the ${c.owner}. There is nothing else to record about it and nothing needs to point at it. Making it an object would only add an empty table. If it gains information of its own later, promote it then.`) : `It is needed when handling alerts, so it has to stay. Think about what it describes.`)
+      : `Ask yourself: without it, could the job (${JOB}) still be done?`;
+    ask(0, "Which pile does this go in?", s => s.append($("div", {className: "thing", textContent: c.name})),
+      [["obj", "Make it an object"], ["prop", "Make it a property of some object"], ["skip", "Not yet"]].map(([k, label]) => { const also = k === "obj" && c.alt; return {label, ok: k === c.kind || !!also, why: also ? c.alt : k === c.kind ? rightWhy : wrong(k)}; }),
+      () => { if (c.kind === "obj") bp.objects.add(c.k); });
+  });
+
+  // Level 2: primary keys
+  steps.push(() => page(1, "Stamp each kind of toy with an ID that never repeats", [
+    "The primary key is the one property that is unique to each object. Other objects point at it through that property, so it must never repeat.",
+    "In this level, whichever property you pick, the real data is checked on the spot to see whether it repeats."]));
+  for (const [k, t] of types) {
+    const props = Object.keys(t.properties); if (props.length < 2) { bp.keys.add(k); continue; }
+    const cands = shuffle([t.pk, ...props.filter(p => p !== t.pk).slice(0, 3)]);
+    steps.push(() => ask(1, `Which property should be the primary key of "${t.label}"?`, s => s.append($("p", {className: "small", textContent: "Pick one you think will never repeat."})),
+      cands.map(p => ({label: `${short(t.properties[p][1])} (${p})`, ok: p === t.pk, why: async () => {
+        const u = await api(`/api/unique?type=${k}&prop=${p}`), dup = u.distinct < u.total;
+        const proof = $("div", {className: "proof", textContent: `Real data: ${fmt(u.total)} ${lc(t.label)}s in total, and this property ` + (dup ? `has only ${fmt(u.distinct)} different values.` + (u.most_common ? ` For example, "${u.most_common[0]}" appears ${fmt(u.most_common[1])} times.` : "") : `has ${fmt(u.distinct)} different values, with no repeats at all.`)});
+        if (p === t.pk) return ["This is the primary key the project uses.", proof];
+        return [dup ? "This property repeats. Point at it and say \"this one\" and you would be pointing at several at once." : `This property does not repeat right now, but it describes the ${lc(t.label)}, so it may change or collide later. The project chose the property made specifically to be an ID. Look again.`, proof];
+      }})), () => bp.keys.add(k)));
+  }
+
+  // Level 3: links
+  const l0 = O.link_types[0];
+  steps.push(() => page(2, "Pull strings between the toys", [
+    "A link means \"one property of this object holds the primary key of another object\". With it you can step from one object to the other, and back the other way too.",
+    "This level first settles which end holds the string, then pulls the strings one by one."]));
+  steps.push(async () => { const u = await api(`/api/unique?type=${l0.from}&prop=${l0.fk}`), F0 = lc(T[l0.from].label), T0 = lc(T[l0.to].label);
+    ask(2, "Which end should hold the string?", s => s.append($("p", {textContent: `We need to record which ${T0} is the "${l0.label}" of each ${F0}. The busiest ${T0} in this data has ${fmt(u.most_common[1])} ${F0}s departing from it.`})), [
+      {label: `On the ${F0}: each ${F0} stores one ${T0} code`, ok: true, why: `Each ${F0} has only one "${l0.label}", so storing one code is enough. Rule of thumb: the string is held at the "many" end. To go the other way and find "${l0.reverse_label}", look through the ${F0}s for the ones whose property equals it. No second copy is needed.`},
+      {label: `On the ${T0}: each ${T0} stores every ${F0} that departs from it`, ok: false, why: `Then a single ${T0} would have to hold thousands of IDs, and every new ${F0} would mean editing the ${T0} again.`},
+      {label: "Store it on both, so lookups are fast", ok: false, why: "Record the same fact twice and sooner or later one side is not updated, and the two stop agreeing."}]); });
+  O.link_types.forEach((l, i) => steps.push(() => {
+    const F = T[l.from], Fl = lc(F.label), Tl = lc(T[l.to].label), others = shuffle(Object.keys(F.properties).filter(p => p !== l.fk)).slice(0, 3);
+    ask(2, `Pull a string: ${F.label} → ${T[l.to].label}`, s => s.append($("p", {textContent: `You want to step from a ${Fl} straight to its "${l.label}". Which property of the ${Fl} does this string hang on?`})),
+      shuffle([l.fk, ...others]).map(p => ({label: `${short(F.properties[p][1])} (${p})`, ok: p === l.fk,
+        why: p === l.fk ? `This property of the ${Fl} holds the primary key of some ${Tl} (${T[l.to].pk}). One string, two directions: from the ${Fl} it is called "${l.label}", and looking back from the ${Tl} it is called "${l.reverse_label}".` + (l.from === l.to ? " Both ends of this string are the same kind of object. An object type can link to itself." : "")
+          : `This property does not hold the primary key of a ${Tl}, so following it will not get you to one.`})),
+      () => bp.links.add(i));
+  }));
+
+  // Level 4: actions and rules
+  const first = O.statuses[0], last = O.statuses[O.statuses.length - 1], A = O.action_types;
+  steps.push(() => page(3, "Put locks on the tools", [
+    "By now the ontology can be looked at and walked along its strings. But data must not be changed by just anyone in just any way. In an ontology, data is changed only through actions, and every action carries a rule: break the rule and the change is rejected; follow it and the change is made, with a record of who, when and what.",
+    "In this level you are the rule. For each situation, decide whether to allow it or block it. Some blocked situations can be tried against the real data. A blocked attempt changes no data at all."]));
+  const cases = [
+    ["resolve", "An alert has no assignee yet, and someone wants to resolve it straight away", false, {note: "Just trying"}],
+    ["assign", `An alert whose status is ${first} is to be assigned to Wang`, true],
+    ["set_priority", "Someone wants to set the priority to \"Urgent\"", false, {priority: "Urgent"}, `The priority can only be picked from "${A.set_priority ? A.set_priority.params.priority : ""}". Once a made-up value gets into the data, filtering by priority will never find it again.`],
+    ["assign", "Someone clicks assign with the assignee box left empty", false, {assignee: ""}, `The assignee cannot be empty. Assigned with no name is the same as not assigned, yet the status would become ${O.statuses[1]}, and the data would contradict itself.`],
+    ["resolve", "The alert is assigned to Wang, who writes a resolution note and resolves it", true],
+    ["set_priority", `The alert is already ${last}, and someone wants to change its priority from High to Low`, false]].filter(c => A[c[0]]);
+  for (const [key, text, allow, tryWith, custom] of cases) steps.push(() => ask(3, `Tool: ${A[key].label}`, s => s.append($("p", {textContent: text + "."})), [
+      {label: "Allow", ok: allow, why: allow ? `This follows the rule. The rule as written: ${A[key].rule}.` : `Allow it and the data turns into a mess. The rule as written: ${A[key].rule}.`},
+      {label: "Block", ok: !allow, why: allow ? "This is a normal thing to do. Block it and no work could get done. Rules only stop what should not happen." : custom || `The rule as written: ${A[key].rule}.`}],
+    say => { bp.tools.add(key); if (!tryWith) return;
+      const b = $("button", {className: "btn", style: "margin-top:8px", textContent: "Not convinced? Try it on the real data"});
+      b.onclick = async () => { const list = await api("/api/alerts?status=" + encodeURIComponent(first)); const a = list.alerts[0]; if (!a) return;
+        const r = await api("/api/action", {action: key, alert_id: a.alert_id, params: tryWith});
+        b.replaceWith($("div", {className: "proof", textContent: r.ok ? "The server allowed it, which is not what was expected. Please tell Claude." : `That was just tried for real on the alert for "${a.flight}", and the server answered: ${r.error}. No data changed and nothing was added to the action log.`})); };
+      say.append(b); }));
+
+  // Level 5: trade-offs with no single right answer
+  steps.push(() => page(4, "A last few trade-offs that are your call", [
+    "The first four levels had clear right and wrong answers. The hardest part of really designing an ontology is this: both ways work, and you have to weigh them.",
+    "Every question below is a decision that was actually made in this project."]));
+  const selfLink = O.link_types.find(l => l.from === l.to) || {label: "Previous leg of the same aircraft"};
+  const J = [
+    ["An alert and its flight are one to one. Why not simply add three properties to the flight (status, assignee, resolution note) and drop the alert object?", [
+      ["Keep it as a separate object", true, `Of the {F} flights this week only {A} have an alert. Put those properties on the flight and for the vast majority of flights they would stay empty forever. An alert also has a life of its own (${O.statuses.join(", ")}) and tools of its own, and a flight does not. Something with its own changes of state, that people run actions on, deserves to be its own object.`],
+      ["Add them to the flight; one object fewer is simpler", false, "There is one table fewer, but the flight now has to look after both the flying and the handling. And if a flight could ever have a second alert, there would be nowhere to put it."]]],
+    [`"${selfLink.label}" could be worked out every time it is needed (find the same tail number's nearest earlier flight), or worked out once and stored as a link. Which?`, [
+      ["Work it out once and store it as a link", true, "Stored as a link, it can be walked in one step like any other link, and the UI gained a new skill without a single line of code changing. The price is that the rule has to be thought through when the data is loaded: cancelled flights do not count, and flights whose airports do not join up are not linked."],
+      ["Work it out each time; it takes no space", false, "Worked out on the fly, every place that needs it has to write \"how to find the previous leg\" again. The moment two of those versions differ, the same flight has different previous legs on different pages."]]],
+    ["A new request arrives: people want to see each airport's weather for the day. How should it be added?", [
+      ["First find out what the weather is for, then decide between property and object", true, "If it is only one more line on the airport card, it is a property of the airport. If people need to ask \"which airports did this blizzard hit, and for how long\", the weather has to be an object, with a link to the airports. An ontology is designed around the questions to be answered, not around the data you happen to have."],
+      ["Weather matters a lot, so make it an object straight away", false, "How much it matters is not the test. If it has no information of its own and nobody needs to start from it to find something else, making it an object just adds a table."],
+      ["The data has no weather table, so it cannot be added", false, "Aircraft and alerts had no ready-made table in the raw data either. An object does not have to come from an existing table. What counts is whether the business needs it."]]]];
+  for (const [q, opts] of J) steps.push(async () => { const f = await api("/api/unique?type=flight&prop=flight_id"), a = await api("/api/unique?type=flight_alert&prop=alert_id");
+    ask(4, "Your call", s => s.append($("p", {className: "q", textContent: q})), shuffle(opts).map(([label, ok, why]) => ({label, ok, why: why.replace("{F}", fmt(f.total)).replace("{A}", fmt(a.total))}))); });
+
+  steps.push(() => { head(5, "Design complete");
+    stage.append($("p", {textContent: `Right first time: ${score} / ${asked}. The picture on the right is the ontology this project really uses: ${Object.keys(T).length} object types, ${O.link_types.length} links and ${Object.keys(A).length} actions. It is the same design that is written in ontology.py.`}),
+      $("p", {}, $("b", {textContent: "The order for designing an ontology is the five levels you just played:"})),
+      $("ol", {}, ...["Find the objects in the one-sentence business description, turn the rest into properties, and leave out what is not needed.", "Give every object type a primary key that never repeats.", "Pull links between the objects, holding the string at the \"many\" end and recording each fact only once.", "Change data only through actions; every action carries a rule, and every success leaves a trail.", "When unsure, go back to \"what questions need answering\" to choose."].map(t => $("li", {textContent: t}))),
+      $("p", {}, $("a", {className: "btn on", href: "/map", textContent: "Watch it run in the sandbox"}), " ", $("button", {className: "btn", textContent: "Play again", onclick: () => location.reload()}))); });
+}
+
+(async () => {
+  O = await api("/api/ontology"); T = O.object_types;
+  document.getElementById("levels").append(...LEVELS.map((n, i) => $("span", {textContent: `${i + 1} ${n}`})));
+  build(); drawBlueprint(); steps[0]();
+})();
+</script>
+</body>
+</html>

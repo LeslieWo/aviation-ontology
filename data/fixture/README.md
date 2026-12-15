@@ -1,2 +1,2 @@
-这里是手写的假数据，一共 10 班航班，只用来跑通程序和测试，不代表任何真实航班。
-列名和 Kaggle 的 2015 Flight Delays and Cancellations 完全一致。
+This folder holds hand-written fake data: 10 flights in total, used only to get the program running and to test it. It does not represent any real flight.
+The column names are exactly the same as in Kaggle's 2015 Flight Delays and Cancellations.
