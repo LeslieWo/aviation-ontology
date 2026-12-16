@@ -79,6 +79,18 @@ class SearchCase(unittest.TestCase):
         results = search.search("What is the capital of France?", k=3)
         self.assertEqual(results, [])
 
+    def test_stemmer_does_not_mangle_non_plural_words(self):
+        # "previous" is not the plural of "previou"; a naive trailing-s
+        # stripper would wrongly conflate it with an unrelated word.
+        self.assertEqual(search._stem("previous"), "previous")
+        self.assertEqual(search._stem("status"), "status")
+        self.assertEqual(search._stem("flights"), "flight")
+
+    def test_tokenize_drops_stray_single_letters(self):
+        # "[a-z0-9]+" splits "flight's" into "flight" and "s"; the lone "s"
+        # should not become a token.
+        self.assertEqual(search._tokenize("flight's previous leg"), ["flight", "previous", "leg"])
+
     def test_search_over_a_custom_pages_dir(self):
         tmp = tempfile.mkdtemp()
         try:

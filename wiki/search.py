@@ -42,14 +42,21 @@ _STOPWORDS = {
 def _stem(word):
     """Light, cheap stemming: just strip a trailing plural 's', so "flights"
     and "flight" count as the same term. No stdlib stemmer exists, and a
-    real one (e.g. Porter) is overkill for a few dozen short pages."""
-    if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
+    real one (e.g. Porter) is overkill for a few dozen short pages.
+
+    Words that end in 's' but are not plurals (previous, status, basis, ...)
+    are left alone: stripping their 's' would wrongly conflate them with an
+    unrelated word that happens to share the resulting stem.
+    """
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is", "os")):
         return word[:-1]
     return word
 
 
 def _tokenize(text):
-    return [_stem(w) for w in _WORD_RE.findall(text.lower()) if w not in _STOPWORDS]
+    # len(w) > 1 drops stray single letters, e.g. the "s" left over when
+    # "[a-z0-9]+" splits "flight's" into "flight" and "s".
+    return [_stem(w) for w in _WORD_RE.findall(text.lower()) if w not in _STOPWORDS and len(w) > 1]
 
 
 class Section:

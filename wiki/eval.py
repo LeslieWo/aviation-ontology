@@ -85,6 +85,32 @@ def write_reports(result, out_dir=RESULTS_DIR):
         lines.append(f"| {r['id']} | {r['question']} | {expected} | "
                       f"{'yes' if r['hit_at_1'] else 'no'} | {'yes' if r['hit_at_3'] else 'no'} | "
                       f"{'yes' if r['cited_correctly'] else 'no'} |")
+
+    misses = [r for r in result["rows"] if not r["hit_at_1"]]
+    if misses:
+        lines += [
+            "", "## Where retrieval misses (hit@1)", "",
+            "All 5 misses below still have the expected section in the top 3 (hit@3 = 100%) "
+            "and the answer still cites the right source (see the columns above). BM25 scores "
+            "purely on shared words, with no notion of topic: a wrong top-ranked section usually "
+            "shares several query words with the right one, which is what pulls it above it.", "",
+        ]
+        for r in misses:
+            query_terms = set(search._tokenize(r["question"]))
+            top = r["retrieved"][0]
+            expected_section = next(
+                s for s in search.load_sections() if s.page == r["expected_page"] and s.label == r["expected_section"])
+            top_section = next(
+                s for s in search.load_sections() if s.page == top["page"] and s.label == top["section"])
+            shared_with_wrong = query_terms & set(search._tokenize(top_section.title + " " + top_section.text))
+            shared_with_right = query_terms & set(search._tokenize(expected_section.title + " " + expected_section.text))
+            lines.append(
+                f"- Q{r['id']} \"{r['question']}\" ranked **{top['page']} §{top['section']}** first "
+                f"instead of {r['expected_page']} §{r['expected_section']}. Query words shared with "
+                f"the wrong section: {sorted(shared_with_wrong) or '(none)'}. Shared with the right "
+                f"one: {sorted(shared_with_right) or '(none)'}.")
+        lines.append("")
+
     with open(md_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 

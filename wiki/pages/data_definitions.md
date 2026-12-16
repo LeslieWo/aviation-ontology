@@ -46,14 +46,16 @@ delayed less than 15 minutes.
 
 ## 4. Known problem: aircraft swaps
 
-About one in ten alerts whose main cause is "Late aircraft" show a linked
-previous leg that was **not** itself 15+ minutes late. A likely cause: the
-airline swapped the physical aircraft at the gate. The tail number recorded
-in the data is the aircraft that actually flew, but the "late aircraft" cause
-code reflects the aircraft operations was originally waiting on, which may
-have been a different plane with a different tail number. The link therefore
-quietly points at the wrong aircraft in these cases; there is no way to
-detect this from the data alone.
+In January 2015, 13,879 alerts have "Late aircraft" as their main cause;
+13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)
+really were delayed 15+ minutes. The remaining 1,099 (8.3% of the linked
+ones) have a linked previous leg that was **not** itself 15+ minutes late. A
+likely cause: the airline swapped the physical aircraft at the gate. The
+tail number recorded in the data is the aircraft that actually flew, but the
+"late aircraft" cause code reflects the aircraft operations was originally
+waiting on, which may have been a different plane with a different tail
+number. The link therefore quietly points at the wrong aircraft in these
+cases; there is no way to detect this from the data alone.
 
 ## 5. Known problem: ordering by scheduled departure
 
