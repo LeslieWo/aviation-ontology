@@ -12,7 +12,9 @@ Which model is used is set by the environment, never by a file in the repository
                      `make test` never touches the network.
     AGENT_MODEL      the model ID. Required for groq, whose model list changes:
                      `python -m agent.llm models` lists what is available now.
-    GROQ_API_KEY, ANTHROPIC_API_KEY   the keys. Read here, never written anywhere.
+    AGENT_BASE_URL   for anthropic: another server that offers Anthropic's Messages API.
+    GROQ_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN (Bearer)
+                     the keys. Read here, never written anywhere.
 
 Groq is called with urllib from the standard library, so it needs no install.
 Claude needs Anthropic's SDK (pip install anthropic), imported only when used.
@@ -49,6 +51,9 @@ class Turn:
     tool_calls: list
     content: object          # the assistant message as the model sent it, to send back next time
     usage: dict = dataclasses.field(default_factory=dict)
+    # The model the server says produced this turn. It can differ from the one
+    # asked for (an alias such as "selected-large"), and the eval reports it.
+    served_model: str = ""
 
 
 # ---------------------------------------------------------------- Groq
@@ -102,7 +107,8 @@ def from_openai_reply(data):
         calls.append(ToolCall(tc["id"], tc["function"]["name"], args, error))
     usage = data.get("usage") or {}
     return Turn(msg.get("content") or "", calls, msg,
-                {"input_tokens": usage.get("prompt_tokens", 0), "output_tokens": usage.get("completion_tokens", 0)})
+                {"input_tokens": usage.get("prompt_tokens", 0), "output_tokens": usage.get("completion_tokens", 0)},
+                served_model=data.get("model", ""))
 
 
 class Groq:
@@ -170,6 +176,13 @@ def _error_message(err):
 # ---------------------------------------------------------------- Claude
 
 class Claude:
+    """Anthropic's Messages API: Anthropic itself, or any server that offers the
+    same API at another address (AGENT_BASE_URL).
+
+    Keys: ANTHROPIC_API_KEY is sent as x-api-key, Anthropic's own scheme;
+    ANTHROPIC_AUTH_TOKEN is sent as "Authorization: Bearer", which other
+    servers of the same API often use instead.
+    """
     provider = "anthropic"
 
     def __init__(self, model=None, effort="medium", max_tokens=16000, fallback=True):
@@ -177,23 +190,32 @@ class Claude:
             import anthropic
         except ImportError:
             raise RuntimeError("The Claude provider needs the Anthropic SDK: pip install anthropic") from None
-        key = os.environ.get("ANTHROPIC_API_KEY")
-        if not key:
-            raise RuntimeError("Set the environment variable ANTHROPIC_API_KEY to use Claude")
+        key, token = os.environ.get("ANTHROPIC_API_KEY"), os.environ.get("ANTHROPIC_AUTH_TOKEN")
+        if not (key or token):
+            raise RuntimeError("Set ANTHROPIC_API_KEY (Anthropic) or ANTHROPIC_AUTH_TOKEN (a Bearer token)")
+        # The SDK appends /v1/messages itself, so an address given as ".../v1" loses that suffix.
+        self.base_url = os.environ.get("AGENT_BASE_URL", "").rstrip("/").removesuffix("/v1") or None
         self.anthropic = anthropic
-        self.client = anthropic.Anthropic(api_key=key)
+        self.client = anthropic.Anthropic(api_key=key, auth_token=None if key else token, base_url=self.base_url)
         self.model = model or os.environ.get("AGENT_MODEL") or CLAUDE_DEFAULT_MODEL
         self.effort, self.max_tokens = effort, max_tokens
         # With fallback on, a request the model declines on policy grounds is
         # re-run on another model. An eval turns it off, so that every answer
         # comes from the model named in the results.
         self.fallback = fallback
+        if self.base_url:
+            self.provider = f"anthropic-compatible ({self.base_url})"
 
     def next_turn(self, system, tools, messages):
-        args = dict(model=self.model, max_tokens=self.max_tokens, system=system, tools=tools,
-                    messages=messages, output_config={"effort": self.effort})
+        args = dict(model=self.model, max_tokens=self.max_tokens, system=system, tools=tools, messages=messages)
+        # Effort and fallbacks are Anthropic features of particular Claude models.
+        # Another server, or a model behind an alias, may not accept them, so
+        # they are sent to Anthropic only.
+        anthropic_itself = self.base_url is None
+        if anthropic_itself:
+            args["output_config"] = {"effort": self.effort}
         try:
-            if self.fallback:
+            if self.fallback and anthropic_itself:
                 response = self.client.beta.messages.create(
                     **args, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
             else:
@@ -205,7 +227,7 @@ class Claude:
             text = text or "The model declined to answer this request."
         calls = [ToolCall(b.id, b.name, b.input) for b in response.content if b.type == "tool_use"]
         usage = {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens}
-        return Turn(text, calls, response.content, usage)
+        return Turn(text, calls, response.content, usage, served_model=response.model)
 
 
 # ---------------------------------------------------------------- fake
@@ -249,7 +271,7 @@ def provider_name():
         return chosen
     if os.environ.get("GROQ_API_KEY"):
         return "groq"
-    if os.environ.get("ANTHROPIC_API_KEY"):
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
         return "anthropic"
     return "fake"
 

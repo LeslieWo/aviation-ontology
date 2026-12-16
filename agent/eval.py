@@ -277,8 +277,12 @@ def summarize(records, provider, model_name):
     # A free tier can spread one run over hours or days (see --resume), so the
     # run date is the span from the first answer to the last.
     times = sorted(r["answered_at"] for r in records if r.get("answered_at"))
+    served = sorted({m for r in records for m in r.get("served_models", [])})
     return {
         "provider": provider, "model": model_name,
+        # What the server said answered: the check that an alias, or a silent
+        # substitution, did not put another model behind the name above.
+        "served_models": served,
         "run_at": f"{times[0]} to {times[-1]}" if times and times[0] != times[-1] else (times or [""])[0],
         "questions": n, "passed": count(records, "pass"), "failed": count(records, "fail"),
         "errors": count(records, "error"),
@@ -300,9 +304,10 @@ def summarize(records, provider, model_name):
     }
 
 
-def write_report(summary, records, out_dir):
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "agent_eval.json"), "w", encoding="utf-8", newline="\n") as f:
+def write_report(summary, records, out):
+    """Write out + ".json" (everything) and out + ".md" (the short report)."""
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out + ".json", "w", encoding="utf-8", newline="\n") as f:
         json.dump({"summary": summary, "questions": records}, f, ensure_ascii=False, indent=2, default=str)
     s = summary
     lines = [
@@ -310,6 +315,8 @@ def write_report(summary, records, out_dir):
         "",
         f"- Provider: {s['provider']}",
         f"- Model: `{s['model']}`",
+        f"- Served by (as each response reported): "
+        f"{', '.join(f'`{m}`' for m in s.get('served_models', [])) or 'not reported'}",
         f"- Run: {s['run_at']}",
         "",
         "Written by `python -m agent.eval run`; per-question answers, tool calls and errors are in "
@@ -339,7 +346,7 @@ def write_report(summary, records, out_dir):
     misses = [r for r in records if r["status"] != "pass"]
     if misses:
         lines += ["", "Not passed:", ""] + [f"- `{r['id']}` ({r['status']}): {r['why']}" for r in misses]
-    with open(os.path.join(out_dir, "agent_eval.md"), "w", encoding="utf-8", newline="\n") as f:
+    with open(out + ".md", "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 
 
@@ -351,6 +358,8 @@ def main():
     ap.add_argument("--delay", type=float, default=2.0, help="seconds to wait between questions (default 2)")
     ap.add_argument("--resume", action="store_true",
                     help="keep questions already answered by the same model; run only the rest")
+    ap.add_argument("--out", default=os.path.join(RESULTS, "agent_eval"),
+                    help="where to write the results, without extension (default report/results/agent_eval)")
     a = ap.parse_args()
     if not os.path.exists(a.db):
         raise SystemExit(f"No database at {a.db}. Build it with:\n  python load.py --start 2015-01-01 "
@@ -369,7 +378,8 @@ def main():
         questions = json.load(f)[:a.limit]
     # No fallback to another model: every answer must come from the model named in the results.
     model = make_model(fallback=False)
-    done = finished_records(model) if a.resume else {}
+    out = os.path.abspath(a.out)
+    done = finished_records(model, out) if a.resume else {}
     todo = [q for q in questions if q["id"] not in done]
     print(f"Provider {model.provider}, model {model.model}, {len(questions)} questions "
           f"({len(done)} already answered, {len(todo)} to run)", flush=True)
@@ -380,7 +390,7 @@ def main():
         by_id = {**done, **{r["id"]: r for r in new_records}}
         records = [by_id[q["id"]] for q in questions if q["id"] in by_id]
         summary = summarize(records, model.provider, model.model)
-        write_report(summary, records, RESULTS)
+        write_report(summary, records, out)
         return summary
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -389,10 +399,10 @@ def main():
     print(json.dumps({k: v for k, v in summary.items() if k != "by_kind"}, indent=2))
 
 
-def finished_records(model):
+def finished_records(model, out):
     """Questions already answered (pass or fail) by this same provider and model
-    in report/results/agent_eval.json. API errors are not kept: they run again."""
-    path = os.path.join(RESULTS, "agent_eval.json")
+    in out + ".json". API errors are not kept: they run again."""
+    path = out + ".json"
     if not os.path.exists(path):
         return {}
     with open(path, encoding="utf-8") as f:

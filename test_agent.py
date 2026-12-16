@@ -13,7 +13,9 @@ import os
 import re
 import shutil
 import sqlite3
+import sys
 import tempfile
+import types
 import unittest
 import urllib.error
 from unittest import mock
@@ -377,7 +379,7 @@ class GroqTests(FixtureCase):
         self.assertEqual(self.waits, [])
 
     def test_provider_switch(self):
-        keys = ("AGENT_PROVIDER", "AGENT_MODEL", "GROQ_API_KEY", "ANTHROPIC_API_KEY")
+        keys = AnthropicApiTests.KEYS
         clean = {k: v for k, v in os.environ.items() if k not in keys}
         with mock.patch.dict(os.environ, clean, clear=True):
             self.assertIsInstance(llm.make_model(), ScriptedModel)     # no key: offline fake
@@ -388,6 +390,79 @@ class GroqTests(FixtureCase):
             self.assertEqual(llm.make_model().model, "some-model")
             os.environ.update(AGENT_PROVIDER="fake")
             self.assertIsInstance(llm.make_model(), ScriptedModel)
+
+
+# ---------------------------------------------------------------- Anthropic's API, on Anthropic or elsewhere
+
+def fake_anthropic_sdk(served="real-model-x"):
+    """A stand-in for the anthropic package, so these tests need no install and
+    no network. It records how the client was built and every request sent."""
+    sdk = types.ModuleType("anthropic")
+    sdk.APIError = type("APIError", (Exception,), {})
+    sdk.built, sdk.sent = [], []
+
+    def create(kind):
+        def _create(**kwargs):
+            sdk.sent.append((kind, kwargs))
+            return types.SimpleNamespace(
+                content=[types.SimpleNamespace(type="text", text="ANSWER: done")], stop_reason="end_turn",
+                usage=types.SimpleNamespace(input_tokens=5, output_tokens=2), model=served)
+        return _create
+
+    def client(**kwargs):
+        sdk.built.append(kwargs)
+        return types.SimpleNamespace(messages=types.SimpleNamespace(create=create("plain")),
+                                     beta=types.SimpleNamespace(messages=types.SimpleNamespace(create=create("beta"))))
+    sdk.Anthropic = client
+    return sdk
+
+
+class AnthropicApiTests(FixtureCase):
+    KEYS = ("AGENT_PROVIDER", "AGENT_MODEL", "AGENT_BASE_URL", "GROQ_API_KEY", "ANTHROPIC_API_KEY",
+            "ANTHROPIC_AUTH_TOKEN")
+
+    def env(self, **values):
+        clean = {k: v for k, v in os.environ.items() if k not in self.KEYS}
+        return mock.patch.dict(os.environ, {**clean, **values}, clear=True)
+
+    def test_another_server_with_a_bearer_token(self):
+        sdk = fake_anthropic_sdk()
+        with self.env(AGENT_BASE_URL="https://api.example.test/v1", ANTHROPIC_AUTH_TOKEN="test-token",
+                      AGENT_MODEL="selected-large"), mock.patch.dict(sys.modules, {"anthropic": sdk}):
+            model = llm.make_model(fallback=True)
+            result = run("Is it open?", self.db, model, open_alert=ALERT, wiki_search=None)
+        # The SDK adds /v1/messages itself; the token goes as Bearer, not as x-api-key
+        self.assertEqual(sdk.built, [{"api_key": None, "auth_token": "test-token",
+                                      "base_url": "https://api.example.test"}])
+        kind, sent = sdk.sent[0]
+        self.assertEqual(kind, "plain")                       # no Anthropic-only fallback beta
+        self.assertNotIn("output_config", sent)               # nor Anthropic-only effort
+        self.assertEqual(sent["model"], "selected-large")
+        self.assertIn("api.example.test", model.provider)
+        self.assertEqual(result["served_models"], ["real-model-x"])   # what answered, behind the alias
+
+    def test_anthropic_itself_keeps_effort_and_fallback_unless_the_eval_turns_it_off(self):
+        sdk = fake_anthropic_sdk()
+        with self.env(ANTHROPIC_API_KEY="test-key"), mock.patch.dict(sys.modules, {"anthropic": sdk}):
+            llm.make_model(fallback=True).next_turn("system", [], [{"role": "user", "content": "q"}])
+            llm.make_model(fallback=False).next_turn("system", [], [{"role": "user", "content": "q"}])
+        (kind1, sent1), (kind2, sent2) = sdk.sent
+        self.assertEqual((kind1, sent1["fallbacks"]), ("beta", "default"))
+        self.assertEqual(kind2, "plain")
+        self.assertNotIn("fallbacks", sent2)
+        self.assertEqual(sent2["output_config"], {"effort": "medium"})
+        self.assertIsNone(sdk.built[0]["base_url"])
+
+    def test_served_models_reach_the_report(self):
+        records = [{"id": "lookup-1", "kind": "lookup", "status": "pass", "tool_calls": [], "hit_limit": False,
+                    "blocked_actions": [], "citations": [], "usage": {"input_tokens": 1, "output_tokens": 1},
+                    "served_models": ["real-model-x"], "answered_at": "2026-12-16T01:00:00"}]
+        summary = agent_eval.summarize(records, "anthropic-compatible", "selected-large")
+        self.assertEqual(summary["served_models"], ["real-model-x"])
+        out = os.path.join(self.tmp, "results", "trial")
+        agent_eval.write_report(summary, records, out)
+        with open(out + ".md", encoding="utf-8") as f:
+            self.assertIn("`real-model-x`", f.read())
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ def run(question, db, model, open_alert=None, actor="agent", wiki_search="auto")
     system = prompt.build(tools, open_alert)
     messages = [{"role": "user", "content": question}]
     calls, usage, hit_limit, error = [], {"input_tokens": 0, "output_tokens": 0}, False, ""
+    served = []          # the model each reply says it came from, in order, without repeats
 
     while True:
         try:
@@ -43,6 +44,8 @@ def run(question, db, model, open_alert=None, actor="agent", wiki_search="auto")
             break
         for k in usage:
             usage[k] += turn.usage.get(k, 0)
+        if turn.served_model and turn.served_model not in served:
+            served.append(turn.served_model)
         if not turn.tool_calls or hit_limit:
             answer = turn.text or f"(stopped after {len(calls)} tool calls without an answer)"
             break
@@ -66,7 +69,7 @@ def run(question, db, model, open_alert=None, actor="agent", wiki_search="auto")
     return {"question": question, "open_alert": open_alert, "answer": answer,
             "tool_calls": calls, "citations": citations(answer, calls),
             "blocked_actions": [c for c in calls if c["output"].get("rejected")],
-            "hit_limit": hit_limit, "usage": usage, "error": error}
+            "hit_limit": hit_limit, "usage": usage, "error": error, "served_models": served}
 
 
 def _objects_touched(calls):
