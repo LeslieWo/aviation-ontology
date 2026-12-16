@@ -7,17 +7,18 @@ model for another changes nothing else.
 
 Which model is used is set by the environment, never by a file in the repository:
 
-    AGENT_PROVIDER   groq, anthropic or fake. Unset: groq if GROQ_API_KEY is set,
-                     else anthropic if ANTHROPIC_API_KEY is set, else fake, so that
-                     `make test` never touches the network.
-    AGENT_MODEL      the model ID. Required for groq, whose model list changes:
-                     `python -m agent.llm models` lists what is available now.
+    AGENT_PROVIDER   openrouter, groq, anthropic or fake. Unset: the first of those
+                     whose key is set, else fake, so that `make test` never touches
+                     the network.
+    AGENT_MODEL      the model ID. Required for openrouter and groq, whose model lists
+                     change: `python -m agent.llm models` lists what Groq serves now.
     AGENT_BASE_URL   for anthropic: another server that offers Anthropic's Messages API.
-    GROQ_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN (Bearer)
+    OPENROUTER_API_KEY, GROQ_API_KEY, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN (Bearer)
                      the keys. Read here, never written anywhere.
 
-Groq is called with urllib from the standard library, so it needs no install.
-Claude needs Anthropic's SDK (pip install anthropic), imported only when used.
+OpenRouter and Groq share OpenAI's Chat Completions format and are called with
+urllib from the standard library, so they need no install. Claude needs
+Anthropic's SDK (pip install anthropic), imported only when used.
 """
 import copy
 import dataclasses
@@ -29,6 +30,7 @@ import urllib.error
 import urllib.request
 
 GROQ_URL = "https://api.groq.com/openai/v1"
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
 CLAUDE_DEFAULT_MODEL = "claude-opus-5-5"
 
 
@@ -92,6 +94,9 @@ def to_openai_messages(system, messages):
 
 def from_openai_reply(data):
     """A Chat Completions response as a Turn."""
+    if not data.get("choices"):
+        # OpenRouter can answer HTTP 200 with an error body when the model's host fails.
+        raise ModelError(f"No reply from the model: {json.dumps(data.get('error', data))[:300]}")
     msg = data["choices"][0]["message"]
     calls = []
     for tc in msg.get("tool_calls") or []:
@@ -106,30 +111,35 @@ def from_openai_reply(data):
             args, error = {"_unparsed_arguments": raw}, f"The arguments were not valid JSON ({e}): {raw[:200]}"
         calls.append(ToolCall(tc["id"], tc["function"]["name"], args, error))
     usage = data.get("usage") or {}
+    # OpenRouter also says which host ran the model; the model itself is in "model".
+    served = data.get("model", "") + (f" via {data['provider']}" if data.get("provider") else "")
     return Turn(msg.get("content") or "", calls, msg,
                 {"input_tokens": usage.get("prompt_tokens", 0), "output_tokens": usage.get("completion_tokens", 0)},
-                served_model=data.get("model", ""))
+                served_model=served)
 
 
-class Groq:
-    provider = "groq"
+class OpenAICompatible:
+    """A server with OpenAI's Chat Completions API. Groq and OpenRouter below
+    differ only in their address, the name of their key, and an extra field."""
+    provider, base_url, key_env, extra_body = "", "", "", {}
 
     def __init__(self, model=None, api_key=None, opener=urllib.request.urlopen, sleep=time.sleep,
-                 max_retries=5, first_wait=2.0):
-        self.key = api_key or os.environ.get("GROQ_API_KEY")
+                 max_retries=5, first_wait=2.0, max_wait=3600.0):
+        self.key = api_key or os.environ.get(self.key_env)
         if not self.key:
-            raise RuntimeError("Set the environment variable GROQ_API_KEY to use Groq")
+            raise RuntimeError(f"Set the environment variable {self.key_env} to use {self.provider}")
         self.model = model or os.environ.get("AGENT_MODEL")
         if not self.model:
-            raise RuntimeError("Set AGENT_MODEL to a Groq model that supports tool use "
-                               "(python -m agent.llm models lists them)")
+            raise RuntimeError(f"Set AGENT_MODEL to a {self.provider} model that supports tool use")
         # opener and sleep are parameters so tests can play back canned replies without the network or the wait.
         self.opener, self.sleep = opener, sleep
-        self.max_retries, self.first_wait = max_retries, first_wait
+        # A server that asks for a wait longer than max_wait (a daily limit, say)
+        # fails the question now; `python -m agent.eval run --resume` retries it later.
+        self.max_retries, self.first_wait, self.max_wait = max_retries, first_wait, max_wait
 
     def _request(self, method, path, body=None):
         req = urllib.request.Request(
-            GROQ_URL + path, method=method, data=None if body is None else json.dumps(body).encode(),
+            self.base_url + path, method=method, data=None if body is None else json.dumps(body).encode(),
             headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json",
                      # Groq sits behind a proxy that refuses urllib's default User-Agent.
                      "User-Agent": "aviation-ontology-agent/1.0"})
@@ -140,29 +150,53 @@ class Groq:
             except urllib.error.HTTPError as e:
                 detail = _error_message(e)
                 if e.code != 429:
-                    raise ModelError(f"Groq HTTP {e.code}: {detail}") from None
+                    raise ModelError(f"{self.provider} HTTP {e.code}: {detail}") from None
                 if attempt == self.max_retries:
-                    raise ModelError(f"Groq rate limit: still HTTP 429 after {self.max_retries} retries: "
+                    raise ModelError(f"{self.provider} rate limit: still HTTP 429 after {self.max_retries} "
+                                     f"retries: {detail}") from None
+                wait = _retry_after(e) or self.first_wait * 2 ** attempt
+                if wait > self.max_wait:
+                    raise ModelError(f"{self.provider} rate limit: asked to wait {wait / 3600:.1f} h: "
                                      f"{detail}") from None
-                self.sleep(_retry_after(e) or self.first_wait * 2 ** attempt)
+                self.sleep(wait)
             except urllib.error.URLError as e:
-                raise ModelError(f"Could not reach Groq: {e.reason}") from None
+                raise ModelError(f"Could not reach {self.provider}: {e.reason}") from None
 
     def next_turn(self, system, tools, messages):
         data = self._request("POST", "/chat/completions", {
             "model": self.model, "messages": to_openai_messages(system, messages),
-            "tools": to_openai_tools(tools), "tool_choice": "auto"})
+            "tools": to_openai_tools(tools), "tool_choice": "auto", **self.extra_body})
         return from_openai_reply(data)
 
     def list_models(self):
         return sorted(m["id"] for m in self._request("GET", "/models")["data"])
 
 
+class Groq(OpenAICompatible):
+    provider, base_url, key_env = "groq", GROQ_URL, "GROQ_API_KEY"
+
+
+class OpenRouter(OpenAICompatible):
+    provider, base_url, key_env = "openrouter", OPENROUTER_URL, "OPENROUTER_API_KEY"
+    # OpenRouter treats tools as a preference: a host that does not support them
+    # would silently drop them, leaving an agent with no tools. require_parameters
+    # sends the request only to hosts that do. No "models" list is sent, so
+    # OpenRouter never answers with a different model than the one asked for.
+    extra_body = {"provider": {"require_parameters": True}}
+
+
 def _retry_after(err):
-    """Seconds to wait, from the retry-after header Groq sends with a 429, if any."""
+    """Seconds to wait before retrying a 429, if the server says: Groq sends
+    retry-after in seconds; OpenRouter sometimes sends only X-RateLimit-Reset,
+    the time the limit resets in milliseconds since 1970."""
+    headers = getattr(err, "headers", None) or {}
     try:
-        return float(err.headers.get("retry-after"))
-    except (TypeError, ValueError, AttributeError):
+        return float(headers.get("retry-after"))
+    except (TypeError, ValueError):
+        pass
+    try:
+        return max(0.0, float(headers.get("X-RateLimit-Reset")) / 1000 - time.time())
+    except (TypeError, ValueError):
         return None
 
 
@@ -269,6 +303,8 @@ def provider_name():
     chosen = os.environ.get("AGENT_PROVIDER", "").strip().lower()
     if chosen:
         return chosen
+    if os.environ.get("OPENROUTER_API_KEY"):
+        return "openrouter"
     if os.environ.get("GROQ_API_KEY"):
         return "groq"
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
@@ -278,13 +314,15 @@ def provider_name():
 
 def make_model(fallback=True):
     name = provider_name()
+    if name == "openrouter":
+        return OpenRouter()
     if name == "groq":
         return Groq()
     if name == "anthropic":
         return Claude(fallback=fallback)
     if name == "fake":
         return ScriptedModel()
-    raise RuntimeError(f"AGENT_PROVIDER must be groq, anthropic or fake, not {name!r}")
+    raise RuntimeError(f"AGENT_PROVIDER must be openrouter, groq, anthropic or fake, not {name!r}")
 
 
 if __name__ == "__main__":

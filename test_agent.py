@@ -372,6 +372,27 @@ class GroqTests(FixtureCase):
         summary = agent_eval.summarize(records, "groq", "test-model")
         self.assertEqual((summary["passed"], summary["failed"], summary["errors"]), (0, 0, 1))
 
+    def test_a_wait_longer_than_an_hour_fails_now_to_be_resumed_later(self):
+        model = self.groq([(429, {"retry-after": "7200"})])
+        with self.assertRaisesRegex(llm.ModelError, "wait 2.0 h"):
+            model.next_turn("system", [], [{"role": "user", "content": "q"}])
+        self.assertEqual(self.waits, [])
+
+    def test_openrouter_keeps_the_model_and_its_tools(self):
+        self.http, self.waits = FakeHTTP([{**FINAL, "model": "z-ai/glm-5.3:free", "provider": "Z.AI"}]), []
+        model = llm.OpenRouter(model="z-ai/glm-5.3:free", api_key="test-key", opener=self.http,
+                               sleep=self.waits.append)
+        turn = model.next_turn("system", self.tools.specs(), [{"role": "user", "content": "q"}])
+        sent = self.http.requests[0]
+        self.assertEqual(sent["provider"], {"require_parameters": True})   # only hosts that take tools
+        self.assertNotIn("models", sent)                                   # no fallback to another model
+        self.assertEqual(turn.served_model, "z-ai/glm-5.3:free via Z.AI")
+
+    def test_an_error_inside_a_200_reply_is_an_api_error(self):
+        model = self.groq([{"error": {"code": 502, "message": "Provider returned error"}}])
+        with self.assertRaisesRegex(llm.ModelError, "Provider returned error"):
+            model.next_turn("system", [], [{"role": "user", "content": "q"}])
+
     def test_other_http_errors_fail_at_once(self):
         model = self.groq([(401, {})])
         with self.assertRaises(llm.ModelError):
@@ -418,8 +439,8 @@ def fake_anthropic_sdk(served="real-model-x"):
 
 
 class AnthropicApiTests(FixtureCase):
-    KEYS = ("AGENT_PROVIDER", "AGENT_MODEL", "AGENT_BASE_URL", "GROQ_API_KEY", "ANTHROPIC_API_KEY",
-            "ANTHROPIC_AUTH_TOKEN")
+    KEYS = ("AGENT_PROVIDER", "AGENT_MODEL", "AGENT_BASE_URL", "OPENROUTER_API_KEY", "GROQ_API_KEY",
+            "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
     def env(self, **values):
         clean = {k: v for k, v in os.environ.items() if k not in self.KEYS}
