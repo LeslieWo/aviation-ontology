@@ -36,14 +36,23 @@ RESULTS = os.path.join(ROOT, "report", "results")
 # for arrivals 15 or more minutes late, so that is where "late" starts in it.
 LATE_MINUTES = 15
 
-# What caused an alert whose main cause is "Late aircraft": the previous leg
-# of the same aircraft, and how late that leg arrived.
-SQL_CAUSE = """
+# Alerts whose main cause is "Late aircraft" and whose flight has a linked previous leg.
+SQL_LATE_AIRCRAFT = """
+SELECT a.alert_id
+FROM flight_alert a JOIN flight f USING (flight_id)
+WHERE f.main_cause = 'Late aircraft' AND f.prev_flight_id IS NOT NULL
+"""
+
+# What caused such an alert: the previous leg of the same aircraft, and how
+# late it arrived. Only where that leg really was late: in January about one
+# in sixteen of these alerts has an on-time previous leg (an aircraft swap,
+# see README), and "the previous leg caused it" would be a wrong answer there.
+SQL_CAUSE = f"""
 SELECT a.alert_id, p.flight_id AS prev_id, p.arr_delay AS prev_delay
 FROM flight_alert a
 JOIN flight f USING (flight_id)
 JOIN flight p ON p.flight_id = f.prev_flight_id
-WHERE f.main_cause = 'Late aircraft' AND p.arr_delay IS NOT NULL
+WHERE f.main_cause = 'Late aircraft' AND p.arr_delay >= {LATE_MINUTES}
 ORDER BY a.alert_id
 """
 
@@ -149,7 +158,7 @@ def build(db):
         else:
             add("cause", f"What caused alert {aid}? {cause_fmt}", {"prev_id": prev_id, "prev_delay": prev_delay})
 
-    late_aircraft = {r[0] for r in db.execute(SQL_CAUSE)}
+    late_aircraft = {r[0] for r in db.execute(SQL_LATE_AIRCRAFT)}
     back = legs_back(db)
     for n in range(6):
         rows = sorted((aid,) for aid, b in back.items() if b == n and aid in late_aircraft)
