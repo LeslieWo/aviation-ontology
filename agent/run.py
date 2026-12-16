@@ -85,12 +85,24 @@ def _objects_touched(calls):
                 yield "wiki", f"{r.get('page')} §{r.get('section')}"
 
 
+# Some models typeset text: gpt-oss writes "2015‑01‑04" with non-breaking
+# hyphens (U+2011) and puts narrow no-break spaces before IDs. The ID is the
+# same, so these are turned back into plain ASCII before IDs are matched.
+_TYPOGRAPHY = str.maketrans({"‐": "-", "‑": "-", "‒": "-", "–": "-", "−": "-",
+                             " ": " ", " ": " ", " ": " "})
+
+
+def plain(text):
+    return (text or "").translate(_TYPOGRAPHY)
+
+
 def citations(answer, calls):
     """The objects the answer cites: an ID counts only if a tool call asked
     about it or returned it (so it is grounded in the data) and the answer
     mentions it (so the answer actually relies on it). An ID the answer makes
     up is never a citation, however it looks. Listed in the order the answer
     mentions them."""
+    answer = plain(answer)
     found = {}
     for typ, oid in _objects_touched(calls):
         if typ == "wiki":

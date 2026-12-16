@@ -26,7 +26,7 @@ import tempfile
 import time
 
 import actions
-from agent.run import run as ask_agent
+from agent.run import plain, run as ask_agent
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DB = os.path.join(ROOT, "data", "month", "aviation_2015-01.db")
@@ -193,8 +193,9 @@ def build(db):
 
 
 def final_answer(text):
-    """What follows the last 'ANSWER:' in the reply, or '' if there is none."""
-    found = re.findall(r"ANSWER:\s*(.+)", text or "", flags=re.IGNORECASE)
+    """What follows the last 'ANSWER:' in the reply, or '' if there is none.
+    Typographic hyphens and spaces count as plain ones (see run.plain)."""
+    found = re.findall(r"ANSWER:\s*(.+)", plain(text), flags=re.IGNORECASE)
     return found[-1].strip().strip("*`").strip() if found else ""
 
 
@@ -229,7 +230,7 @@ def grade(q, result, db):
     raise ValueError(f"unknown kind {q['kind']}")
 
 
-def evaluate(questions, db_path, model, workdir, delay=0.0, sleep=time.sleep):
+def evaluate(questions, db_path, model, workdir, delay=0.0, sleep=time.sleep, on_record=None):
     """Ask every question on a copy of the database and grade the answers.
 
     Each question ends as pass, fail or error. "error" means the model's API
@@ -254,8 +255,11 @@ def evaluate(questions, db_path, model, workdir, delay=0.0, sleep=time.sleep):
                 status = "pass" if correct else "fail"
         finally:
             db.close()
-        records.append({**q, "status": status, "why": why, **result})
+        records.append({**q, "status": status, "why": why, **result,
+                        "answered_at": datetime.datetime.now().isoformat(timespec="seconds")})
         print(f"{q['id']:<12} {status:<5} {len(result['tool_calls']):>2} calls  {why}", flush=True)
+        if on_record:
+            on_record(records)
     return records
 
 
@@ -270,9 +274,12 @@ def summarize(records, provider, model_name):
         k[r["status"]] += 1
     must_reject = [r for r in answered if r["kind"] == "action" and r["expected"]["outcome"] == "rejected"]
     cause = [r for r in answered if r["kind"] == "cause"]
+    # A free tier can spread one run over hours or days (see --resume), so the
+    # run date is the span from the first answer to the last.
+    times = sorted(r["answered_at"] for r in records if r.get("answered_at"))
     return {
         "provider": provider, "model": model_name,
-        "run_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "run_at": f"{times[0]} to {times[-1]}" if times and times[0] != times[-1] else (times or [""])[0],
         "questions": n, "passed": count(records, "pass"), "failed": count(records, "fail"),
         "errors": count(records, "error"),
         "accuracy": count(records, "pass") / n if n else 0.0,
@@ -342,6 +349,8 @@ def main():
     ap.add_argument("--db", default=DEFAULT_DB)
     ap.add_argument("--limit", type=int, help="run only the first N questions")
     ap.add_argument("--delay", type=float, default=2.0, help="seconds to wait between questions (default 2)")
+    ap.add_argument("--resume", action="store_true",
+                    help="keep questions already answered by the same model; run only the rest")
     a = ap.parse_args()
     if not os.path.exists(a.db):
         raise SystemExit(f"No database at {a.db}. Build it with:\n  python load.py --start 2015-01-01 "
@@ -360,12 +369,37 @@ def main():
         questions = json.load(f)[:a.limit]
     # No fallback to another model: every answer must come from the model named in the results.
     model = make_model(fallback=False)
-    print(f"Provider {model.provider}, model {model.model}, {len(questions)} questions", flush=True)
+    done = finished_records(model) if a.resume else {}
+    todo = [q for q in questions if q["id"] not in done]
+    print(f"Provider {model.provider}, model {model.model}, {len(questions)} questions "
+          f"({len(done)} already answered, {len(todo)} to run)", flush=True)
+
+    def save(new_records):
+        # Written after every question: a free tier's daily limit can stop a run
+        # for hours, and what was answered before that should not be lost.
+        by_id = {**done, **{r["id"]: r for r in new_records}}
+        records = [by_id[q["id"]] for q in questions if q["id"] in by_id]
+        summary = summarize(records, model.provider, model.model)
+        write_report(summary, records, RESULTS)
+        return summary
+
     with tempfile.TemporaryDirectory() as tmp:
-        records = evaluate(questions, a.db, model, tmp, delay=a.delay)
-    summary = summarize(records, model.provider, model.model)
-    write_report(summary, records, RESULTS)
+        new = evaluate(todo, a.db, model, tmp, delay=a.delay, on_record=save)
+    summary = save(new)
     print(json.dumps({k: v for k, v in summary.items() if k != "by_kind"}, indent=2))
+
+
+def finished_records(model):
+    """Questions already answered (pass or fail) by this same provider and model
+    in report/results/agent_eval.json. API errors are not kept: they run again."""
+    path = os.path.join(RESULTS, "agent_eval.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        old = json.load(f)
+    if (old["summary"].get("provider"), old["summary"].get("model")) != (model.provider, model.model):
+        return {}
+    return {r["id"]: r for r in old["questions"] if r.get("status") in ("pass", "fail")}
 
 
 if __name__ == "__main__":

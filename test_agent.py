@@ -192,6 +192,14 @@ class RunTests(FixtureCase):
         result = run("What caused it?", self.db, model, wiki_search=None)
         self.assertEqual(result["citations"], [{"type": "flight_alert", "id": ALERT}])
 
+    def test_a_typeset_id_is_still_a_citation(self):
+        model = ScriptedModel([
+            {"calls": [("get_object", {"object_type": "flight_alert", "object_id": ALERT})]},
+            {"text": "Alert " + ALERT.replace("-", "‑") + " is open."},
+        ])
+        result = run("Is it open?", self.db, model, wiki_search=None)
+        self.assertEqual(result["citations"], [{"type": "flight_alert", "id": ALERT}])
+
     def test_stops_after_ten_tool_calls(self):
         three = {"calls": [("list_links", {"object_type": "flight"})] * 3}
         model = ScriptedModel([three, three, three, three, {"text": "Gave up."}])
@@ -247,6 +255,10 @@ class EvalTests(FixtureCase):
         bad = {"answer": f"ANSWER: {cause['expected']['prev_id']}; 7 minutes"}
         self.assertFalse(agent_eval.grade(cause, bad, self.db)[0])
         self.assertEqual(agent_eval.final_answer("x\n**ANSWER: 3**"), "3")
+        # gpt-oss typesets IDs with non-breaking hyphens (U+2011); the ID is the same
+        typeset = cause["expected"]["prev_id"].replace("-", "‑")
+        self.assertTrue(agent_eval.grade(cause, {"answer": f"ANSWER: {typeset}; "
+                                                           f"{cause['expected']['prev_delay']}"}, self.db)[0])
         self.assertEqual(agent_eval._norm("United Air Lines Inc."), agent_eval._norm("United Airlines"))
 
     def test_evaluate_a_must_reject_question(self):
