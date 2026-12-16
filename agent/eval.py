@@ -150,7 +150,11 @@ def build(db):
         questions.append({"id": f"{kind}-{n}", "kind": kind, "question": question, "open_alert": open_alert,
                           "setup": [list(s) for s in setup], "expected": expected})
 
-    cause_fmt = FORMAT.format("<flight ID of the leg that caused it>; <that leg's arrival delay in minutes>")
+    # "The leg that caused it" was read two ways in trials: the aircraft's
+    # previous leg (meant here), or the first leg of a whole chain of late legs
+    # (asked separately, by the legs_back questions). So the answer names it.
+    cause_fmt = FORMAT.format("<flight ID of the aircraft's previous leg, which made this flight late>; "
+                              "<that leg's arrival delay in minutes>")
     for i, (aid, prev_id, prev_delay) in enumerate(take(db.execute(SQL_CAUSE).fetchall(), 8)):
         # The first three ask about "this alert", to test the application state.
         if i < 3:

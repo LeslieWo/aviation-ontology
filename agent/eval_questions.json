@@ -2,7 +2,7 @@
   {
     "id": "cause-1",
     "kind": "cause",
-    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": "A-2015-01-02_WN3848_HOU_2100",
     "setup": [],
     "expected": {
@@ -13,7 +13,7 @@
   {
     "id": "cause-2",
     "kind": "cause",
-    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": "A-2015-01-04_EV4103_ORD_1455",
     "setup": [],
     "expected": {
@@ -24,7 +24,7 @@
   {
     "id": "cause-3",
     "kind": "cause",
-    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": "A-2015-01-05_EV5447_MSP_1310",
     "setup": [],
     "expected": {
@@ -35,7 +35,7 @@
   {
     "id": "cause-4",
     "kind": "cause",
-    "question": "What caused alert A-2015-01-06_WN4881_FLL_1300? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused alert A-2015-01-06_WN4881_FLL_1300? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": null,
     "setup": [],
     "expected": {
@@ -46,7 +46,7 @@
   {
     "id": "cause-5",
     "kind": "cause",
-    "question": "What caused alert A-2015-01-09_NK648_SJU_1719? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused alert A-2015-01-09_NK648_SJU_1719? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": null,
     "setup": [],
     "expected": {
@@ -57,7 +57,7 @@
   {
     "id": "cause-6",
     "kind": "cause",
-    "question": "What caused alert A-2015-01-12_OO5160_MRY_1442? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused alert A-2015-01-12_OO5160_MRY_1442? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": null,
     "setup": [],
     "expected": {
@@ -68,7 +68,7 @@
   {
     "id": "cause-7",
     "kind": "cause",
-    "question": "What caused alert A-2015-01-19_WN1571_BUR_1635? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused alert A-2015-01-19_WN1571_BUR_1635? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": null,
     "setup": [],
     "expected": {
@@ -79,7 +79,7 @@
   {
     "id": "cause-8",
     "kind": "cause",
-    "question": "What caused alert A-2015-01-29_EV5020_CHS_1240? End your reply with one line: ANSWER: <flight ID of the leg that caused it>; <that leg's arrival delay in minutes>",
+    "question": "What caused alert A-2015-01-29_EV5020_CHS_1240? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
     "open_alert": null,
     "setup": [],
     "expected": {
