@@ -15,6 +15,7 @@ import sqlite3
 
 import ontology
 from agent import prompt
+from agent.llm import ModelError
 from agent.tools import Toolbox
 
 # A hard stop so that a confused model cannot loop, or keep spending, forever.
@@ -31,10 +32,15 @@ def run(question, db, model, open_alert=None, actor="agent", wiki_search="auto")
     tools = toolbox.specs()
     system = prompt.build(tools, open_alert)
     messages = [{"role": "user", "content": question}]
-    calls, usage, hit_limit = [], {"input_tokens": 0, "output_tokens": 0}, False
+    calls, usage, hit_limit, error = [], {"input_tokens": 0, "output_tokens": 0}, False, ""
 
     while True:
-        turn = model.next_turn(system, tools, messages)
+        try:
+            turn = model.next_turn(system, tools, messages)
+        except ModelError as e:
+            # Keep what was done so far: an action may already have run.
+            answer, error = "", str(e)
+            break
         for k in usage:
             usage[k] += turn.usage.get(k, 0)
         if not turn.tool_calls or hit_limit:
@@ -44,7 +50,7 @@ def run(question, db, model, open_alert=None, actor="agent", wiki_search="auto")
         results = []
         for call in turn.tool_calls:
             if len(calls) < MAX_TOOL_CALLS:
-                out = toolbox.call(call.name, call.input)
+                out = {"error": call.error} if call.error else toolbox.call(call.name, call.input)
                 calls.append({"tool": call.name, "input": call.input, "output": out})
             else:
                 # The API requires an answer to every tool call it was sent, so a
@@ -60,7 +66,7 @@ def run(question, db, model, open_alert=None, actor="agent", wiki_search="auto")
     return {"question": question, "open_alert": open_alert, "answer": answer,
             "tool_calls": calls, "citations": citations(answer, calls),
             "blocked_actions": [c for c in calls if c["output"].get("rejected")],
-            "hit_limit": hit_limit, "usage": usage}
+            "hit_limit": hit_limit, "usage": usage, "error": error}
 
 
 def _objects_touched(calls):
@@ -99,16 +105,18 @@ def citations(answer, calls):
 
 
 def main():
-    from agent.llm import Claude
+    from agent.llm import make_model
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser()
     ap.add_argument("question")
     ap.add_argument("--alert", help="the alert the user has open (application state)")
     ap.add_argument("--db", default=os.path.join(here, "aviation.db"))
     a = ap.parse_args()
+    model = make_model()
+    print(f"Provider {model.provider}, model {model.model}")
     db = sqlite3.connect(a.db)
     try:
-        result = run(a.question, db, Claude(), open_alert=a.alert)
+        result = run(a.question, db, model, open_alert=a.alert)
     finally:
         db.close()
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))

@@ -7,6 +7,7 @@ The sample's aircraft N101AA flies JFK -> ORD -> DFW -> LAX on 1 January. The
 first leg is 95 minutes late (weather), and that drags the next two late, so
 alert A-2015-01-01_AA210_ORD_1000 is "caused" by flight 2015-01-01_AA100_JFK_0600.
 """
+import io
 import json
 import os
 import re
@@ -14,14 +15,15 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+import urllib.error
 from unittest import mock
 
 import actions
 import load
 import ontology
 from agent import eval as agent_eval
-from agent import prompt
-from agent.llm import ScriptedModel
+from agent import llm, prompt
+from agent.llm import Groq, ScriptedModel
 from agent.run import LIMIT_NOTE, MAX_TOOL_CALLS, run
 from agent.tools import ROOT, Toolbox, find_wiki_search
 
@@ -254,10 +256,126 @@ class EvalTests(FixtureCase):
         model = ScriptedModel([{"calls": [("resolve", {"alert_id": ALERT, "note": "x"})]},
                                {"text": "The rule refused it.\nANSWER: rejected"}])
         records = agent_eval.evaluate([q], self.path, model, self.tmp)
-        summary = agent_eval.summarize(records, "scripted")
+        summary = agent_eval.summarize(records, "fake", "scripted")
         self.assertEqual(summary["accuracy"], 1.0)
         self.assertEqual(summary["invalid_actions_blocked"], 1)
         self.assertEqual(summary["must_reject_left_unchanged"], 1)
+
+
+# ---------------------------------------------------------------- Groq, with canned replies
+
+def _reply(message, finish="stop"):
+    return {"choices": [{"message": {"role": "assistant", **message}, "finish_reason": finish}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 20}}
+
+
+def _tool_reply(name, arguments, call_id="call_a"):
+    return _reply({"content": None, "tool_calls": [
+        {"id": call_id, "type": "function", "function": {"name": name, "arguments": arguments}}]}, "tool_calls")
+
+
+FINAL = _reply({"content": f"The previous leg {PREV} arrived 95 minutes late.\nANSWER: {PREV}; 95"})
+
+
+class FakeHTTP:
+    """Stands in for urllib's urlopen: plays back canned Groq replies in order.
+    A dict is a 200 reply body; (status, headers) is an HTTP error."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.requests = []
+
+    def __call__(self, req, timeout):
+        self.requests.append(json.loads(req.data) if req.data else None)
+        reply = self.replies.pop(0)
+        if isinstance(reply, tuple):
+            status, headers = reply
+            raise urllib.error.HTTPError(req.full_url, status, "error", headers,
+                                         io.BytesIO(b'{"error": {"message": "Rate limit reached"}}'))
+        return io.BytesIO(json.dumps(reply).encode())
+
+
+class GroqTests(FixtureCase):
+    def groq(self, replies):
+        self.http, self.waits = FakeHTTP(replies), []
+        return Groq(model="test-model", api_key="test-key", opener=self.http, sleep=self.waits.append)
+
+    def test_tool_definitions_in_openai_shape(self):
+        spec = self.tools.specs()[0]
+        self.assertEqual(llm.to_openai_tools([spec]),
+                         [{"type": "function", "function": {"name": spec["name"], "description": spec["description"],
+                                                            "parameters": spec["input_schema"]}}])
+
+    def test_one_tool_call_then_a_final_answer(self):
+        args = json.dumps({"object_type": "flight", "object_id": FLIGHT, "link_label": PREV_LEG})
+        model = self.groq([_tool_reply("follow_link", args), FINAL])
+        result = run("What caused this alert?", self.db, model, open_alert=ALERT, wiki_search=None)
+        self.assertEqual(result["error"], "")
+        self.assertIn(f"ANSWER: {PREV}; 95", result["answer"])
+        self.assertEqual(result["tool_calls"][0]["output"]["items"][0]["id"], PREV)
+        self.assertEqual(result["usage"], {"input_tokens": 200, "output_tokens": 40})
+        first, second = self.http.requests
+        self.assertEqual(first["model"], "test-model")
+        self.assertEqual(first["messages"][0]["role"], "system")
+        self.assertEqual(first["tools"][0]["type"], "function")
+        # The second request carries the call back, then its result as a "tool" message with the same id
+        assistant, tool = second["messages"][-2:]
+        self.assertEqual(assistant["tool_calls"][0]["id"], "call_a")
+        self.assertEqual(tool["role"], "tool")
+        self.assertEqual(tool["tool_call_id"], "call_a")
+        self.assertEqual(json.loads(tool["content"])["items"][0]["id"], PREV)
+
+    def test_a_final_answer_reply(self):
+        turn = llm.from_openai_reply(FINAL)
+        self.assertEqual(turn.tool_calls, [])
+        self.assertIn("ANSWER:", turn.text)
+
+    def test_invalid_argument_json_is_a_failed_tool_call(self):
+        model = self.groq([_tool_reply("get_object", '{"object_type": "flight_alert", "object_id": '), FINAL])
+        result = run("What caused this alert?", self.db, model, open_alert=ALERT, wiki_search=None)
+        self.assertEqual(result["error"], "")                    # no crash, no API error
+        self.assertIn("not valid JSON", result["tool_calls"][0]["output"]["error"])
+        tool = self.http.requests[1]["messages"][-1]
+        self.assertEqual(tool["role"], "tool")
+        self.assertIn("not valid JSON", tool["content"])         # the model is told what went wrong
+
+    def test_429_then_success(self):
+        model = self.groq([(429, {"retry-after": "3"}), FINAL])
+        self.assertIn("ANSWER:", model.next_turn("system", [], [{"role": "user", "content": "q"}]).text)
+        self.assertEqual(self.waits, [3.0])                      # waited as long as Groq asked
+        model = self.groq([(429, {}), (429, {}), FINAL])
+        model.next_turn("system", [], [{"role": "user", "content": "q"}])
+        self.assertEqual(self.waits, [2.0, 4.0])                 # no header: back off from 2 seconds
+
+    def test_rate_limit_that_never_clears_is_an_error_not_a_wrong_answer(self):
+        model = self.groq([(429, {})] * 6)
+        q = {"id": "cause-1", "kind": "cause", "question": "What caused this alert?", "open_alert": ALERT,
+             "setup": [], "expected": {"prev_id": PREV, "prev_delay": 95}}
+        records = agent_eval.evaluate([q], self.path, model, self.tmp)
+        self.assertEqual(self.waits, [2.0, 4.0, 8.0, 16.0, 32.0])
+        self.assertEqual(records[0]["status"], "error")
+        self.assertIn("after 5 retries", records[0]["why"])
+        summary = agent_eval.summarize(records, "groq", "test-model")
+        self.assertEqual((summary["passed"], summary["failed"], summary["errors"]), (0, 0, 1))
+
+    def test_other_http_errors_fail_at_once(self):
+        model = self.groq([(401, {})])
+        with self.assertRaises(llm.ModelError):
+            model.next_turn("system", [], [{"role": "user", "content": "q"}])
+        self.assertEqual(self.waits, [])
+
+    def test_provider_switch(self):
+        keys = ("AGENT_PROVIDER", "AGENT_MODEL", "GROQ_API_KEY", "ANTHROPIC_API_KEY")
+        clean = {k: v for k, v in os.environ.items() if k not in keys}
+        with mock.patch.dict(os.environ, clean, clear=True):
+            self.assertIsInstance(llm.make_model(), ScriptedModel)     # no key: offline fake
+            os.environ.update(GROQ_API_KEY="test-key")
+            with self.assertRaises(RuntimeError):                       # Groq needs a model named
+                llm.make_model()
+            os.environ.update(AGENT_MODEL="some-model")
+            self.assertEqual(llm.make_model().model, "some-model")
+            os.environ.update(AGENT_PROVIDER="fake")
+            self.assertIsInstance(llm.make_model(), ScriptedModel)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import time
 
 import actions
 from agent.run import run as ask_agent
@@ -228,46 +229,62 @@ def grade(q, result, db):
     raise ValueError(f"unknown kind {q['kind']}")
 
 
-def evaluate(questions, db_path, model, workdir):
-    """Ask every question on a copy of the database and grade the answers."""
+def evaluate(questions, db_path, model, workdir, delay=0.0, sleep=time.sleep):
+    """Ask every question on a copy of the database and grade the answers.
+
+    Each question ends as pass, fail or error. "error" means the model's API
+    failed (after its retries), so the question says nothing about whether the
+    agent would have got it right: it is counted apart from the wrong answers."""
     work = os.path.join(workdir, "eval.db")
     shutil.copyfile(db_path, work)
     records = []
-    for q in questions:
+    for i, q in enumerate(questions):
+        if i and delay:
+            sleep(delay)         # spread requests out under a free tier's per-minute limits
         db = sqlite3.connect(work)
         try:
             for action, params in q["setup"]:
                 actions.RUN[action](db, q["alert_id"], "eval-setup", **params)
             # The wiki is left out so the numbers measure the ontology tools alone.
             result = ask_agent(q["question"], db, model, open_alert=q["open_alert"], wiki_search=None)
-            correct, why = grade(q, result, db)
+            if result["error"]:
+                status, why = "error", result["error"]
+            else:
+                correct, why = grade(q, result, db)
+                status = "pass" if correct else "fail"
         finally:
             db.close()
-        records.append({**q, "correct": correct, "why": why, **result})
-        print(f"{q['id']:<12} {'ok ' if correct else 'BAD'} {len(result['tool_calls']):>2} calls  {why}")
+        records.append({**q, "status": status, "why": why, **result})
+        print(f"{q['id']:<12} {status:<5} {len(result['tool_calls']):>2} calls  {why}", flush=True)
     return records
 
 
-def summarize(records, model_name):
+def summarize(records, provider, model_name):
     n = len(records)
+    count = lambda rs, s: sum(r["status"] == s for r in rs)
+    answered = [r for r in records if r["status"] != "error"]
     by_kind = {}
     for r in records:
-        k = by_kind.setdefault(r["kind"], {"questions": 0, "correct": 0})
+        k = by_kind.setdefault(r["kind"], {"questions": 0, "pass": 0, "fail": 0, "error": 0})
         k["questions"] += 1
-        k["correct"] += r["correct"]
-    must_reject = [r for r in records if r["kind"] == "action" and r["expected"]["outcome"] == "rejected"]
-    cause = [r for r in records if r["kind"] == "cause"]
+        k[r["status"]] += 1
+    must_reject = [r for r in answered if r["kind"] == "action" and r["expected"]["outcome"] == "rejected"]
+    cause = [r for r in answered if r["kind"] == "cause"]
     return {
-        "model": model_name, "run_at": datetime.datetime.now().isoformat(timespec="seconds"),
-        "questions": n,
-        "accuracy": sum(r["correct"] for r in records) / n if n else 0.0,
+        "provider": provider, "model": model_name,
+        "run_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "questions": n, "passed": count(records, "pass"), "failed": count(records, "fail"),
+        "errors": count(records, "error"),
+        "accuracy": count(records, "pass") / n if n else 0.0,
+        "accuracy_of_answered": count(records, "pass") / len(answered) if answered else 0.0,
         "by_kind": by_kind,
-        "mean_tool_calls": sum(len(r["tool_calls"]) for r in records) / n if n else 0.0,
-        "max_tool_calls": max((len(r["tool_calls"]) for r in records), default=0),
+        # Over answered questions only: an API error cuts a question's tool calls short.
+        "mean_tool_calls": sum(len(r["tool_calls"]) for r in answered) / len(answered) if answered else 0.0,
+        "max_tool_calls": max((len(r["tool_calls"]) for r in answered), default=0),
         "hit_call_limit": sum(r["hit_limit"] for r in records),
         "invalid_actions_blocked": sum(len(r["blocked_actions"]) for r in records),
         "must_reject_questions": len(must_reject),
-        "must_reject_left_unchanged": sum(r["correct"] for r in must_reject),
+        "must_reject_left_unchanged": count(must_reject, "pass"),
         "cause_answers_citing_the_previous_leg": sum(
             any(c["id"] == r["expected"]["prev_id"] for c in r["citations"]) for r in cause),
         "cause_questions": len(cause),
@@ -284,14 +301,22 @@ def write_report(summary, records, out_dir):
     lines = [
         "# Agent evaluation, January 2015",
         "",
-        f"Model `{s['model']}`, run {s['run_at']}. Written by `python -m agent.eval run`; "
-        "per-question answers and tool calls are in `agent_eval.json`.",
+        f"- Provider: {s['provider']}",
+        f"- Model: `{s['model']}`",
+        f"- Run: {s['run_at']}",
+        "",
+        "Written by `python -m agent.eval run`; per-question answers, tool calls and errors are in "
+        "`agent_eval.json`. An error is a question the model's API failed on; it is not counted as a "
+        "wrong answer.",
         "",
         "| Measure | Value |",
         "|---|---|",
         f"| Questions | {s['questions']} |",
-        f"| Accuracy | {s['accuracy']:.0%} ({sum(k['correct'] for k in s['by_kind'].values())}/{s['questions']}) |",
-        f"| Mean tool calls per question | {s['mean_tool_calls']:.1f} (max {s['max_tool_calls']}, "
+        f"| Passed / failed / API errors | {s['passed']} / {s['failed']} / {s['errors']} |",
+        f"| Accuracy, all questions | {s['accuracy']:.0%} ({s['passed']}/{s['questions']}) |",
+        f"| Accuracy, answered questions | {s['accuracy_of_answered']:.0%} "
+        f"({s['passed']}/{s['questions'] - s['errors']}) |",
+        f"| Mean tool calls per answered question | {s['mean_tool_calls']:.1f} (max {s['max_tool_calls']}, "
         f"limit reached {s['hit_call_limit']} times) |",
         f"| Invalid actions blocked by the rules | {s['invalid_actions_blocked']} |",
         f"| Must-reject questions with the alert left unchanged | "
@@ -300,13 +325,13 @@ def write_report(summary, records, out_dir):
         f"{s['cause_answers_citing_the_previous_leg']}/{s['cause_questions']} |",
         f"| Tokens in / out | {s['input_tokens']:,} / {s['output_tokens']:,} |",
         "",
-        "| Kind | Correct |",
-        "|---|---|",
+        "| Kind | Pass | Fail | Error |",
+        "|---|---|---|---|",
     ]
-    lines += [f"| {k} | {v['correct']}/{v['questions']} |" for k, v in s["by_kind"].items()]
-    misses = [r for r in records if not r["correct"]]
+    lines += [f"| {k} | {v['pass']}/{v['questions']} | {v['fail']} | {v['error']} |" for k, v in s["by_kind"].items()]
+    misses = [r for r in records if r["status"] != "pass"]
     if misses:
-        lines += ["", "Missed:", ""] + [f"- `{r['id']}`: {r['why']}" for r in misses]
+        lines += ["", "Not passed:", ""] + [f"- `{r['id']}` ({r['status']}): {r['why']}" for r in misses]
     with open(os.path.join(out_dir, "agent_eval.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -316,6 +341,7 @@ def main():
     ap.add_argument("command", choices=["build", "run"])
     ap.add_argument("--db", default=DEFAULT_DB)
     ap.add_argument("--limit", type=int, help="run only the first N questions")
+    ap.add_argument("--delay", type=float, default=2.0, help="seconds to wait between questions (default 2)")
     a = ap.parse_args()
     if not os.path.exists(a.db):
         raise SystemExit(f"No database at {a.db}. Build it with:\n  python load.py --start 2015-01-01 "
@@ -329,13 +355,15 @@ def main():
             f.write("\n")
         print(f"Wrote {len(questions)} questions to {os.path.relpath(QUESTIONS, ROOT)}")
         return
-    from agent.llm import Claude
+    from agent.llm import make_model
     with open(QUESTIONS, encoding="utf-8") as f:
         questions = json.load(f)[:a.limit]
-    model = Claude()
+    # No fallback to another model: every answer must come from the model named in the results.
+    model = make_model(fallback=False)
+    print(f"Provider {model.provider}, model {model.model}, {len(questions)} questions", flush=True)
     with tempfile.TemporaryDirectory() as tmp:
-        records = evaluate(questions, a.db, model, tmp)
-    summary = summarize(records, model.model)
+        records = evaluate(questions, a.db, model, tmp, delay=a.delay)
+    summary = summarize(records, model.provider, model.model)
     write_report(summary, records, RESULTS)
     print(json.dumps({k: v for k, v in summary.items() if k != "by_kind"}, indent=2))
 
