@@ -189,3 +189,18 @@ This is a scaled-down teaching version. A few things are left out on purpose:
   skipped for this reason.
 
 `data/fixture/` holds hand-written fake data, only for getting things running and for testing.
+
+## Ask AI on the alert page
+
+Each alert page has an "Ask AI" box. It sends the question and the open alert to the agent in `agent/`, which
+looks things up by calling the ontology as tools and searching the wiki in `wiki/`, then shows the answer, the
+objects it checked (click to open them) and every step it took. Actions the agent runs go through the same rules
+and audit log as the buttons.
+
+The box uses `AGENT_PROVIDER` if it is set (see `agent/llm.py`). Otherwise it uses the logged-in Claude Code CLI
+(`claude`), which needs no API key; each question costs a few cents of that account's usage.
+
+```sh
+make month                                              # January 2015, needs the Kaggle CSVs
+AVIATION_DB=data/month/aviation_2015-01.db make serve   # then open an alert and ask
+```

@@ -102,39 +102,38 @@ ax1.set_title("Alerts and mean delay by airline")
 fig.savefig(OUT / "fig5_airlines.png")
 
 # Figure 6: the ontology (5 object types, 6 links) as a diagram
-fig, ax = plt.subplots(figsize=(8.5, 5.2))
+fig, ax = plt.subplots(figsize=(8, 4.3))
 ax.set_xlim(0, 10)
-ax.set_ylim(0, 6.2)
+ax.set_ylim(0.2, 5.6)
 ax.axis("off")
-W, H = 2.3, 0.8
+W, H = 1.9, 0.75
 nodes = {
-    "Airline": (1.6, 2.9, C), "Flight": (5.0, 2.9, C), "Airport": (8.6, 2.9, C),
+    "Airline": (1.2, 2.9, C), "Flight": (5.0, 2.9, C), "Airport": (8.8, 2.9, C),
     "Aircraft": (5.0, 0.8, C), "Flight alert": (5.0, 5.0, C2),
 }
-labels = {"Airport": "Airport\n(origin / dest.)"}
+labels = {}
 for name, (x, y, col) in nodes.items():
     ax.add_patch(FancyBboxPatch((x - W / 2, y - H / 2), W, H, boxstyle="round,pad=0.04", fc=col, ec="none"))
-    ax.text(x, y, labels.get(name, name), ha="center", va="center", color="white", fontweight="bold", fontsize=10)
+    ax.text(x, y, labels.get(name, name), ha="center", va="center", color="white", fontweight="bold", fontsize=12)
 
 def link(a, b, text, dx=0.0, dy=0.0):
     (ax_, ay), (bx, by) = nodes[a][:2], nodes[b][:2]
     ax.annotate("", xy=(bx, by), xytext=(ax_, ay),
-                arrowprops=dict(arrowstyle="->", color="#555", shrinkA=28, shrinkB=28))
-    ax.text((ax_ + bx) / 2 + dx, (ay + by) / 2 + dy, text, ha="center", va="center", fontsize=9, color="#222",
+                arrowprops=dict(arrowstyle="->", color="#555", lw=1.3, shrinkA=30, shrinkB=30))
+    ax.text((ax_ + bx) / 2 + dx, (ay + by) / 2 + dy, text, ha="center", va="center", fontsize=10.5, color="#222",
             bbox=dict(fc="white", ec="none", pad=1.5))
 
-link("Flight", "Airline", "operated by", dy=0.28)
-link("Flight", "Airport", "origin / dest.", dy=0.28)
-link("Flight", "Aircraft", "flown by", dx=0.9)
-link("Flight alert", "Flight", "about", dx=-0.9)
-ax.annotate("", xy=(5.55, 3.4), xytext=(4.45, 3.4),
-            arrowprops=dict(arrowstyle="->", color="#555", connectionstyle="arc3,rad=-0.9", shrinkA=0, shrinkB=0))
-ax.text(6.35, 4.0, "previous leg\nof same aircraft", ha="center", va="center", fontsize=8, color="#222")
+link("Flight", "Airline", "operated by", dy=0.22)
+link("Flight", "Airport", "origin, dest.", dy=0.22)
+link("Flight", "Aircraft", "flown by", dx=0.75)
+link("Flight alert", "Flight", "about", dx=-0.7)
+ax.annotate("", xy=(5.55, 3.33), xytext=(4.45, 3.33),
+            arrowprops=dict(arrowstyle="->", color="#555", lw=1.3, connectionstyle="arc3,rad=-0.9", shrinkA=0, shrinkB=0))
+ax.text(6.4, 3.95, "previous leg of\nthe same aircraft", ha="left", va="center", fontsize=10, color="#222")
 ax.legend(handles=[Patch(color=C, label="Object type"),
-                   Patch(color=C2, label="Object type with actions\n(Set priority, Assign, Resolve)"),
-                   Line2D([0], [0], color="#555", label="Link type (arrow: from -> to)")],
-          loc="upper left", bbox_to_anchor=(0.0, 1.0), frameon=False, fontsize=8.5)
-ax.set_title("The aviation ontology: 5 object types, 6 link types")
+                   Patch(color=C2, label="Object type with actions"),
+                   Line2D([0], [0], color="#555", label="Link type")],
+          loc="lower left", bbox_to_anchor=(0.0, 0.0), frameon=False, fontsize=10)
 fig.savefig(OUT / "fig6_ontology.png")
 
 print("figures written to", OUT)

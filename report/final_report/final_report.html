@@ -20,6 +20,7 @@
   figure img { max-width: 100%; }
   .row { display: flex; gap: 10pt; break-inside: avoid; }
   .row figure { flex: 1; }
+  .row figure img { max-height: 200px; }
   figcaption { font-size: 9pt; text-align: left; margin-top: 2pt; }
   .refs { font-size: 9.5pt; }
   .refs li { margin-bottom: 3pt; }
@@ -29,7 +30,7 @@
 </head>
 <body>
 
-<h1>An Ontology for Flight-Delay Alerts: Tracing Delays Along Aircraft Rotations</h1>
+<h1>An Ontology, an Agent and a Wiki for Flight-Delay Alerts</h1>
 <div class="meta">
   CS 5100 Foundations of Artificial Intelligence, Fall 2026 (Prof. Nadim Saad)<br>
   Team members: Siyuan (Ash) Liang, Joe Zou, Ni Li<br>
@@ -45,16 +46,14 @@ flight's delay cause: three separate queries over flat tables.</p>
 <p><strong>Goal.</strong> We ask whether an <em>ontology</em>, a formal model of the objects, relations and allowed
 actions in a domain, can make this reasoning explicit and checkable. We build an ontology for flight-delay alerts
 with five object types, six link types and three action types, load one full month of real US flight data into it
-(January 2015: 469,968 flights, 28,495 alerts), and test three questions:</p>
+(January 2015: 469,968 flights, 28,495 alerts), and test four questions:</p>
 <ul>
   <li><strong>RQ1 (modelling):</strong> can a small, fixed set of object and link types represent the alert workflow, with every link consistent with the data?</li>
   <li><strong>RQ2 (explanation):</strong> how often is a flight coded "Late aircraft" actually preceded by a late flight on the same aircraft?</li>
   <li><strong>RQ3 (rules):</strong> do action rules block invalid changes and keep an audit trail?</li>
+  <li><strong>RQ4 (AI on top):</strong> can an LLM agent answer alert questions correctly by calling the ontology as tools, and can it ground procedure answers in a searchable operations wiki?</li>
 </ul>
-<p><strong>Why it matters.</strong> Delay management in airline operations depends on tracing causes along an
-aircraft's rotation. More generally, data-integration systems need one shared model of relations so that several
-views (tables, maps, dashboards) agree. We do not aim to beat delay predictors; we aim to build a working
-ontology-based system and measure what it can and cannot explain.</p>
+<p><strong>Why it matters.</strong> Delay management depends on tracing causes along an aircraft's rotation, and data-integration systems need one shared model of relations so that tables, maps and AI assistants agree. We do not aim to beat delay predictors; we build a working system and measure what it can and cannot explain.</p>
 
 <h2>1.2 Previous Work and Contributions</h2>
 <p>For each paper we give its contribution, what we liked (<em>+</em>) and its limitation for our purpose (<em>&minus;</em>).</p>
@@ -64,7 +63,7 @@ ontology-based system and measure what it can and cannot explain.</p>
 <li><strong>Guarino [2]</strong> proposes ontology-driven information systems, in which the ontology shapes the interface and application logic. <em>+</em> It ties the ontology to the whole system, which is the design we test (our interface has no flight-specific code). <em>&minus;</em> It is a position paper with no empirical test.</li>
 <li><strong>Noy and McGuinness [3]</strong> give an iterative method: define scope, then classes, properties and instances. <em>+</em> Concrete steps that we followed directly. <em>&minus;</em> It covers static knowledge only and says nothing about actions or rules for changing data.</li>
 <li><strong>Iyengar et al. [4]</strong> build an aviation safety knowledge graph on an ontology of seven entity types over 68,681 NTSB records, queried by an LLM. <em>+</em> A full pipeline from raw aviation records to answers. <em>&minus;</em> No accuracy figures, so the ontology's effect is not measured.</li>
-<li><strong>Naghdipour et al. [5]</strong> release an aircraft-maintenance knowledge graph on the ZORRO ontology with provenance, and test it with competency questions. <em>+</em> Explicit evaluation through concrete questions, an idea we use for RQ2. <em>&minus;</em> It covers engine maintenance only, not flight operations or delays.</li>
+<li><strong>Naghdipour et al. [5]</strong> release an aircraft-maintenance knowledge graph on the ZORRO ontology with provenance, and test it with competency questions. <em>+</em> Explicit evaluation through concrete questions, an idea we use for RQ4. <em>&minus;</em> It covers engine maintenance only, not flight operations or delays.</li>
 <li><strong>Shao et al. [6]</strong> benchmark whether ontologies help agents solve tasks; adding an ontology to retrieval raises success from 38.7% to 44.8%. <em>+</em> It measures the ontology's benefit directly. <em>&minus;</em> None of its tasks is from aviation.</li>
 </ul>
 <h3>Delay propagation through aircraft rotations</h3>
@@ -75,14 +74,14 @@ ontology-based system and measure what it can and cannot explain.</p>
 <li><strong>Zhou [10]</strong> models how much delay is absorbed during turnaround and rebuilds the previous leg by tail number, as we do. <em>+</em> Absorption may explain some of our cases where a late aircraft does not make the next flight late. <em>&minus;</em> One leg only; multi-leg rotations are left as future work.</li>
 </ul>
 <h3>Gap and contributions</h3>
-<p>The prediction papers use rotation features inside a model; the ontology papers model maintenance and safety
-records. In the work we reviewed, none makes the rotation an explicit, walkable link in an ontology of delay alerts.
-Our contributions:</p>
+<p>The prediction papers use rotation features inside a model; the ontology papers model maintenance and safety records. None we reviewed makes the rotation an explicit, walkable link in an ontology of delay alerts. Our contributions:</p>
 <ol>
   <li>An ontology of 5 object types, 6 link types and 3 action types, defined in one file and used unchanged by two interfaces (a table view and a map).</li>
   <li>A derived link, <em>previous leg of the same aircraft</em>, with explicit rules for when two flights are joined.</li>
   <li>A one-month analysis showing that 91.7% of "Late aircraft" alerts with a linked previous leg follow a previous leg at least 15 minutes late.</li>
   <li>An account of where the link fails (aircraft swaps, ordering by scheduled time, missing cause codes).</li>
+  <li>An LLM agent whose tools are generated from the ontology and whose actions pass the same rules, evaluated on 27 SQL-graded questions.</li>
+  <li>An operations wiki with retrieval and cited LLM answers, evaluated on 20 questions, and both wired into the alert page as an "Ask AI" box.</li>
 </ol>
 
 <h2>1.3 Methodology and Results</h2>
@@ -100,7 +99,7 @@ is every flight whose arrival delay is 60 minutes or more. A flight's <em>main c
 delay minutes. The ontology (<code>ontology.py</code>, 168 lines) is the only place these definitions exist: the
 loader generates the database schema from it, and the interface (<code>app.py</code>) discovers links from it.</p>
 <div class="row">
-<figure><img src="../figures_2015-01/fig6_ontology.png" alt="Ontology diagram" style="max-width:62%">
+<figure><img src="../figures_2015-01/fig6_ontology.png" alt="Ontology diagram" style="max-width:60%">
 <figcaption><strong>Figure 1.</strong> The ontology: five object types (boxes) and six link types (arrows). The
 "previous leg" link connects a flight to the prior flight of the same aircraft. Action types (Set priority, Assign,
 Resolve) act on Flight alert.</figcaption></figure>
@@ -117,21 +116,22 @@ previous leg.</p>
 log. Examples: an alert cannot be resolved without an assignee or a resolution note; a resolved alert cannot be
 reassigned or re-prioritized; a priority must come from a fixed list. A rejected action changes nothing and writes
 nothing.</p>
+<h3>Step 5: An agent that uses the ontology as tools</h3>
+<p>The agent's tools are generated from the ontology: read an object, follow a link, list links, and one tool per action. Action tools call the same rule-checked functions as the interface, so the agent cannot write to the database any other way, and its changes are logged with the actor <code>agent</code>. The system prompt is also built from the ontology, with the open alert as context. The loop stops after 10 tool calls; an object ID counts as a citation only if a tool returned it and the answer mentions it.</p>
+<h3>Step 6: An operations wiki</h3>
+<p>Following the custom content sources of Palantir's AIP Assist, which let an assistant cite an organization's own procedures, we built a small wiki. Five pages, one per object type, are generated from the ontology; two are written by hand: an operations SOP (priority thresholds, assignment, resolution notes; thresholds marked as the team's choice) and data definitions with the known failure cases above. Pages are split into sections and ranked with BM25. An LLM answers from the top three sections only and must cite each claim as <code>[page §section]</code>. The agent gets a <code>search_wiki</code> tool, and the alert page has an "Ask AI" box that sends the question and the open alert to the agent and shows its answer, the objects it checked and its steps.</p>
 
 <h3>Results</h3>
 <table>
 <tr><th>Measure (January 2015)</th><th>Value</th></tr>
 <tr><td>Flights / cancelled / aircraft</td><td>469,968 / 11,982 / 4,399</td></tr>
 <tr><td>Alerts (arrival delay ≥ 60 min)</td><td>28,495 (mean delay 119 min, max 1,971 min)</td></tr>
-<tr><td>Flights with a linked previous leg</td><td>446,656 (95.0%)</td></tr>
 <tr><td>Alerts whose main cause is "Late aircraft"</td><td>13,879 (48.7%)</td></tr>
 <tr><td>... of which have a linked previous leg</td><td>13,231</td></tr>
 <tr><td>... of which the previous leg arrived ≥ 15 min late</td><td>12,132 (91.7%)</td></tr>
 <tr><td>Integrity check: links whose target is missing</td><td>0 of 6 link types</td></tr>
 </table>
-<p><strong>RQ1.</strong> All six link types connect for every row (the loader fails if any foreign key points to a
-missing object), and both interfaces run on the same ontology without code changes. The table view and the map
-read the same API and learn the links only from the ontology file.</p>
+<p><strong>RQ1.</strong> All six link types connect for every row (the loader fails if a foreign key points to a missing object), and the table view, the map and the agent all learn the links only from the ontology file.</p>
 <div class="row">
 <figure><img src="../figures_2015-01/fig1_alert_causes.png" alt="Alerts by cause">
 <figcaption><strong>Figure 2.</strong> Alerts by main delay cause, January 2015 (n = 28,495). "Late aircraft"
@@ -140,38 +140,34 @@ read the same API and learn the links only from the ontology file.</p>
 <figcaption><strong>Figure 3.</strong> For the 13,879 "Late aircraft" alerts: previous leg at least 15 min late (orange), less than 15 min late
 (dark blue), no arrival delay recorded (light blue), or no previous leg linked (grey).</figcaption></figure>
 </div>
-<p><strong>RQ2.</strong> Almost half of all alerts are coded "Late aircraft" (Figure 2). Walking one link back,
-91.7% of those with a linked previous leg follow a previous leg that was at least 15 minutes late (Figure 3). The
-first week of January alone gives 94%, so the share is stable within the month, although the week is part of the
-month and is not an independent test. The link therefore explains most "Late aircraft" alerts in one step, which
-would otherwise take three joins.</p>
-<p><strong>Where it fails.</strong> 808 alerts (6.1% of those linked) have a previous leg that arrived less than
-15 minutes late, and 291 (2.2%) have a previous leg with no arrival delay recorded. Likely reasons for the 808: (i) the airline swapped aircraft, so the tail number in the data is not the aircraft that was
-waited for; (ii) we order by <em>scheduled</em> departure, which can be wrong for flights more than ten hours late;
-(iii) possibly, a delay with another root cause recorded as "Late aircraft". 648 alerts have no linked previous leg,
-for example because the flight was the aircraft's first of the month or the previous flight landed at a different
-airport. We did not check these cases one by one.</p>
+<p><strong>RQ2.</strong> Almost half of all alerts are coded "Late aircraft" (Figure 2). Walking one link back, 91.7% of those with a linked previous leg follow a previous leg at least 15 minutes late (Figure 3); the first week alone gives 94%. The link explains most "Late aircraft" alerts in one step that would otherwise take three joins.</p>
+<p><strong>Where it fails.</strong> 808 alerts (6.1% of those linked) follow a previous leg under 15 minutes late, and 291 (2.2%) a previous leg with no arrival delay recorded. Likely reasons for the 808: the airline swapped aircraft, so the recorded tail number is not the aircraft that was waited for, or the scheduled order is wrong for flights more than ten hours late. 648 alerts have no linked previous leg, for example the aircraft's first flight of the month.</p>
 <p><strong>RQ3.</strong> The test suite (<code>make test</code>) tries six invalid actions: resolving an unassigned
 alert, an unknown priority, a blank resolution note, and three changes to an already resolved alert. All six are
 rejected. After the first two rejections the audit log is still empty; after three valid actions (set priority,
 assign, resolve) it holds exactly three entries, each with the state before and after.</p>
-<figure><img src="../figures_2015-01/fig3_alerts_by_airport.png" alt="Alerts by airport" style="max-width:62%">
-<figcaption><strong>Figure 4.</strong> Alerts by origin airport, January 2015 (top 8). Chicago O'Hare (ORD) has the
-most, followed by DFW and DEN.</figcaption></figure>
+<p><strong>RQ4.</strong> Both evaluations use Claude Sonnet 5.5. Questions and expected answers were fixed before the runs: the agent's from SQL queries on January 2015, the wiki's by the page and section that answers them.</p>
+<table>
+<tr><th>Evaluation</th><th>Result</th></tr>
+<tr><td>Agent, 27 questions (8 cause, 6 legs back, 5 lookup, 8 action)</td><td>26 correct (96%); 2.9 tool calls per question</td></tr>
+<tr><td>Agent, 4 actions the rules must reject</td><td>4 blocked, alerts unchanged</td></tr>
+<tr><td>Wiki retrieval, 20 questions</td><td>hit@1 80%, hit@3 100%</td></tr>
+<tr><td>Wiki LLM answers citing the expected section</td><td>20 of 20; 0 citations to sections not retrieved</td></tr>
+</table>
+<p>The agent's one miss traced a five-leg delay chain only four legs back and said so. We read all 20 wiki answers: all agree with the wiki, but one presents the SOP's note convention as a rule of the Resolve action, which the code does not enforce. Two caveats: both question sets were written by the people who built the components, and there were no out-of-scope questions, so we did not test whether the wiki declines to answer. The agent ran through OpenRouter and the wiki through the Claude Code CLI.</p>
+
 
 <h2>1.4 Conclusion</h2>
-<p>We built an ontology of flight-delay alerts (5 object types, 6 links, 3 actions) and tested it on a full month of
-real data. Putting the relations in one place let two interfaces share the data with no domain-specific code, and the
-derived previous-leg link explained 91.7% of linked "Late aircraft" alerts in a single step. We do not predict delays
-and make no accuracy claim, and the usefulness of the ontology for operators was argued, not measured with users.</p>
-<p><strong>Future work.</strong> (1) Test other months or the full year to see whether the 92% share holds across
-seasons. (2) Follow the link more than one step to measure how far a delay travels along a rotation, which Zhou [10]
-lists as future work. (3) Add a weather object to explain the remaining 6%. (4) Evaluate the ontology with
-competency questions [5] or with an agent benchmark in the style of [6], measuring whether it improves answers to
-operational questions. (5) Use the ontology as the feature source for a predictor like [9] and compare.</p>
+<p>We built an ontology of flight-delay alerts (5 object types, 6 links, 3 actions), tested it on a month of real data, and put an LLM agent and an operations wiki on top of it. Defining the relations once let two interfaces and the agent share the data with no domain-specific code. The previous-leg link explained 91.7% of linked "Late aircraft" alerts in one step; using the ontology as its tools, the agent answered 26 of 27 SQL-graded questions, and the existing rules blocked every invalid action it tried. We do not predict delays, and the benefit to operators was argued, not measured with users.</p>
+<p><strong>Future work.</strong> (1) Test other months to see whether the 92% share holds across seasons. (2) Follow the link several steps to measure how far a delay travels, which Zhou [10] leaves open. (3) Test the agent and wiki on questions written by people who did not build them, including questions the wiki cannot answer, and add competency questions [5].</p>
 
 <h2>1.5 Team Member Contributions</h2>
-<p class="todo">Siyuan (Ash) Liang: ... &nbsp; Joe Zou: ... &nbsp; Ni Li: ... (fill in before submission)</p>
+<ul>
+<li><strong>Siyuan (Ash) Liang:</strong> the ontology (object, link and action types), the data pipeline and the previous-leg link, the action rules and audit log, the January 2015 analysis and figures, the web interface including the "Ask AI" box and the agent's Claude Code CLI provider, the LLM run of the wiki evaluation, integration of all parts, and this report.</li>
+<li><strong>Joe Zou:</strong> the LLM agent: tools and system prompt generated from the ontology, the tool-calling loop with citations, the model adapters (OpenRouter, Groq, Anthropic) and their tests, and the 27 SQL-graded evaluation questions and their run.</li>
+<li><strong>Ni Li:</strong> the operations wiki: pages generated from the ontology, the hand-written SOP and data-caveat pages, BM25 search, cited answers, the 20 evaluation questions and the retrieval evaluation, and their tests.</li>
+</ul>
+<p class="small"><em>AI use.</em> We used AI coding assistants (Claude Code) to write code and draft text. Every number in this report comes from code and results committed to the repository, and we checked the main figures against the database.</p>
 
 <h2>References</h2>
 <ol class="refs">
