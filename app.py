@@ -8,6 +8,7 @@ walking ontology.LINK_TYPES.
 """
 import json
 import os
+import shutil
 import sqlite3
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -111,6 +112,42 @@ def list_alerts(db, status):
     return {"counts": counts, "alerts": [dict(r) for r in rows]}
 
 
+def ask_model():
+    """The model behind the page's "Ask AI" box: whatever AGENT_PROVIDER asks for,
+    else the logged-in Claude Code CLI if it is installed. None if neither."""
+    from agent import llm
+    if os.environ.get("AGENT_PROVIDER"):
+        return llm.make_model()
+    if shutil.which("claude"):
+        return llm.ClaudeCLI()
+    return None
+
+
+def ask(db, question, alert_id=None, model=None):
+    """Answer a question with the agent (agent/), which looks things up through the
+    ontology tools and the wiki, and returns what it did so the page can show it."""
+    from agent import run as agent_run
+    question = (question or "").strip()
+    if not question:
+        return {"error": "Type a question first."}
+    model = model or ask_model()
+    if model is None:
+        return {"error": "No model is set up. Install and log in to the Claude Code CLI, "
+                         "or set AGENT_PROVIDER and that provider's key."}
+    result = agent_run.run(question, db, model, open_alert=alert_id or None)
+    short = lambda v: (s if len(s := json.dumps(v, ensure_ascii=False, default=str)) <= 400 else s[:400] + " ...")
+    return {
+        "answer": result["answer"], "error": result["error"],
+        "citations": result["citations"],
+        "steps": [{"tool": c["tool"], "input": c["input"], "output": short(c["output"])}
+                  for c in result["tool_calls"]],
+        "changed_alert": any(c["tool"] in actions.RUN and not c["output"].get("rejected") and not c["output"].get("error")
+                             for c in result["tool_calls"]),
+        "model": ", ".join(result["served_models"]) or getattr(model, "model", ""),
+        "provider": getattr(model, "provider", ""),
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
         data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
@@ -157,6 +194,18 @@ class Handler(BaseHTTPRequestHandler):
             db.close()
 
     def do_POST(self):
+        if urlparse(self.path).path == "/api/ask":
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            except ValueError:
+                return self._send(400, {"error": "Malformed request"})
+            db = connect()
+            try:
+                return self._send(200, ask(db, body.get("question"), body.get("alert_id")))
+            except Exception as e:          # the page shows the reason instead of hanging
+                return self._send(500, {"error": f"The agent failed: {e}"})
+            finally:
+                db.close()
         if urlparse(self.path).path != "/api/action":
             return self._send(404, {"error": "No such address"})
         try:

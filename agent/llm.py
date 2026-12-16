@@ -7,7 +7,8 @@ model for another changes nothing else.
 
 Which model is used is set by the environment, never by a file in the repository:
 
-    AGENT_PROVIDER   openrouter, groq, anthropic or fake. Unset: the first of those
+    AGENT_PROVIDER   openrouter, groq, anthropic, claude-cli or fake. claude-cli uses the
+                     logged-in Claude Code CLI and needs no key. Unset: the first of those
                      whose key is set, else fake, so that `make test` never touches
                      the network.
     AGENT_MODEL      the model ID. Required for openrouter and groq, whose model lists
@@ -264,6 +265,105 @@ class Claude:
         return Turn(text, calls, response.content, usage, served_model=response.model)
 
 
+# ---------------------------------------------------------------- Claude Code CLI
+
+CLI_PROTOCOL = """You can call tools. Reply with ONE JSON object and nothing else.
+To call tools: {"tool_calls": [{"name": "<tool name>", "input": {...}}]}
+To finish: {"answer": "<your answer to the user>"}
+Use only the tools listed below, with inputs that match their schemas. Tool results
+come back in the next message. Never invent a tool result.
+
+Tools:
+"""
+
+
+def _transcript(messages):
+    """The conversation as plain text, since the CLI takes one prompt per call."""
+    lines = []
+    for m in messages:
+        content = m["content"]
+        if isinstance(content, str):
+            lines.append(f"USER: {content}")
+            continue
+        for block in content:
+            kind = block.get("type") if isinstance(block, dict) else None
+            if kind == "text":
+                lines.append(("ASSISTANT: " if m["role"] == "assistant" else "NOTE: ") + block["text"])
+            elif kind == "tool_use":
+                lines.append(f"ASSISTANT called {block['name']} {json.dumps(block['input'], ensure_ascii=False)}"
+                             f" (call {block['id']})")
+            elif kind == "tool_result":
+                lines.append(f"TOOL RESULT for call {block['tool_use_id']}: {block['content']}")
+    return "\n".join(lines)
+
+
+def _first_json_object(text):
+    """The first {...} in the reply, so a stray sentence around it does no harm."""
+    start = text.find("{")
+    while start != -1:
+        depth = 0
+        for i in range(start, len(text)):
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            if depth == 0:
+                try:
+                    return json.loads(text[start:i + 1])
+                except ValueError:
+                    break
+        start = text.find("{", start + 1)
+    return None
+
+
+class ClaudeCLI:
+    """Claude through the Claude Code CLI (`claude -p`), billed to the account the CLI
+    is logged in to, so it needs no API key. The CLI runs with no tools of its own,
+    no MCP servers and no settings files; our tools are described in the prompt and
+    the model asks for them in JSON, which this class turns into ToolCalls.
+
+    `run` is injectable so tests replace the subprocess call."""
+    provider = "claude-cli"
+
+    def __init__(self, model=None, run=None):
+        self.model = model or os.environ.get("AGENT_MODEL") or "sonnet"
+        self._run = run or self._subprocess
+        self._next_id = 0
+
+    @staticmethod
+    def _subprocess(args, prompt):
+        import subprocess
+        try:
+            done = subprocess.run(args, input=prompt, capture_output=True, text=True, timeout=180)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise ModelError(f"claude CLI: {e}") from None
+        if done.returncode != 0:
+            raise ModelError(f"claude CLI exited with {done.returncode}: {done.stderr.strip()[:300]}")
+        return done.stdout
+
+    def next_turn(self, system, tools, messages):
+        tool_text = "\n".join(f"- {t['name']}: {t['description']}\n  input schema: "
+                              f"{json.dumps(t['input_schema'], ensure_ascii=False)}" for t in tools)
+        args = ["claude", "-p", "--model", self.model, "--tools", "", "--no-session-persistence",
+                "--strict-mcp-config", "--setting-sources", "",
+                "--system-prompt", system + "\n\n" + CLI_PROTOCOL + tool_text, "--output-format", "json"]
+        out = json.loads(self._run(args, _transcript(messages)))
+        if out.get("is_error"):
+            raise ModelError(f"claude CLI: {str(out.get('result'))[:300]}")
+        reply = _first_json_object(out.get("result") or "") or {"answer": out.get("result") or ""}
+        calls = []
+        for c in reply.get("tool_calls") or []:
+            self._next_id += 1
+            calls.append(ToolCall(f"cli_{self._next_id}", c.get("name", ""), c.get("input") or {}))
+        text = "" if calls else str(reply.get("answer", ""))
+        content = ([{"type": "text", "text": text}] if text else []) + \
+                  [{"type": "tool_use", "id": c.id, "name": c.name, "input": c.input} for c in calls]
+        usage = out.get("usage") or {}
+        served = sorted((out.get("modelUsage") or {}).keys())
+        return Turn(text, calls, content,
+                    {"input_tokens": usage.get("input_tokens", 0) + usage.get("cache_creation_input_tokens", 0)
+                     + usage.get("cache_read_input_tokens", 0),
+                     "output_tokens": usage.get("output_tokens", 0)},
+                    served_model=", ".join(served))
+
+
 # ---------------------------------------------------------------- fake
 
 class ScriptedModel:
@@ -320,9 +420,11 @@ def make_model(fallback=True):
         return Groq()
     if name == "anthropic":
         return Claude(fallback=fallback)
+    if name == "claude-cli":
+        return ClaudeCLI()
     if name == "fake":
         return ScriptedModel()
-    raise RuntimeError(f"AGENT_PROVIDER must be openrouter, groq, anthropic or fake, not {name!r}")
+    raise RuntimeError(f"AGENT_PROVIDER must be openrouter, groq, anthropic, claude-cli or fake, not {name!r}")
 
 
 if __name__ == "__main__":

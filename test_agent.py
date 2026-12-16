@@ -486,5 +486,60 @@ class AnthropicApiTests(FixtureCase):
             self.assertIn("`real-model-x`", f.read())
 
 
+class ClaudeCLICase(FixtureCase):
+    """The Claude Code CLI provider and the web page's /api/ask, with the CLI replaced."""
+
+    def cli(self, replies):
+        """A fake `claude -p`: plays back JSON replies and records each prompt."""
+        seen = []
+
+        def run(args, prompt):
+            seen.append({"args": args, "prompt": prompt})
+            text = replies.pop(0)
+            return json.dumps({"result": text, "is_error": False, "usage": {"input_tokens": 10, "output_tokens": 5},
+                               "modelUsage": {"claude-sonnet-5-5": {}}})
+        return llm.ClaudeCLI(run=run), seen
+
+    def test_tool_call_then_answer(self):
+        model, seen = self.cli([
+            json.dumps({"tool_calls": [{"name": "follow_link", "input": {
+                "object_type": "flight", "object_id": FLIGHT, "link_label": PREV_LEG}}]}),
+            json.dumps({"answer": f"The previous leg {PREV} arrived 95 minutes late."})])
+        out = run("Why is this flight late?", self.db, model, open_alert=ALERT, wiki_search=None)
+        self.assertEqual([c["tool"] for c in out["tool_calls"]], ["follow_link"])
+        self.assertIn(PREV, [c["id"] for c in out["citations"]])
+        self.assertEqual(out["served_models"], ["claude-sonnet-5-5"])
+        # The second prompt carries the tool result back to the model.
+        self.assertIn("TOOL RESULT for call cli_1", seen[1]["prompt"])
+        self.assertIn(PREV, seen[1]["prompt"])
+        args = seen[0]["args"]
+        self.assertEqual(args[args.index("--tools") + 1], "")          # the CLI's own tools are off
+
+    def test_reply_with_text_around_the_json(self):
+        model, _ = self.cli(['Sure! {"answer": "Done."} Hope that helps.'])
+        out = run("Hi", self.db, model, wiki_search=None)
+        self.assertEqual(out["answer"], "Done.")
+
+    def test_cli_error_becomes_model_error(self):
+        def run_cli(args, prompt):
+            return json.dumps({"result": "usage limit reached", "is_error": True})
+        out = run("Hi", self.db, llm.ClaudeCLI(run=run_cli), wiki_search=None)
+        self.assertEqual(out["answer"], "")
+        self.assertIn("usage limit reached", out["error"])
+
+    def test_web_ask_returns_answer_steps_and_citations(self):
+        import app
+        self.db.row_factory = sqlite3.Row          # as app.connect() opens it
+        model, _ = self.cli([
+            json.dumps({"tool_calls": [{"name": "get_object", "input": {"object_type": "flight_alert", "object_id": ALERT}}]}),
+            json.dumps({"answer": f"Alert {ALERT} is about flight {FLIGHT}."})])
+        r = app.ask(self.db, "What is this alert about?", ALERT, model=model)
+        self.assertEqual(r["answer"], f"Alert {ALERT} is about flight {FLIGHT}.")
+        self.assertEqual(r["steps"][0]["tool"], "get_object")
+        self.assertFalse(r["changed_alert"])
+        self.assertEqual(r["provider"], "claude-cli")
+        self.assertEqual(app.ask(self.db, "   ", ALERT, model=model)["error"], "Type a question first.")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -38,6 +38,13 @@
   button.do { font:inherit; padding:5px 12px; border:1px solid var(--blue); background:var(--blue); color:#fff; border-radius:3px; cursor:pointer; }
   #msg { padding:0 12px 12px; } #msg.bad { color:var(--red); } #msg.good { color:var(--green); }
   .crumb { color:var(--mute); font-size:12px; margin-bottom:10px; }
+  .ask { padding:12px; display:grid; gap:10px; }
+  .ask form { display:flex; gap:8px; }
+  .ask .answer { white-space:pre-wrap; }
+  .ask .bad { color:var(--red); }
+  .ask .cites a.obj { margin-right:10px; }
+  .ask details { color:var(--mute); font-size:12px; } .ask details li { margin:4px 0; word-break:break-word; }
+  .ask .suggest button { font:inherit; font-size:12px; margin:0 6px 6px 0; padding:2px 8px; border:1px solid var(--line); background:#fff; border-radius:12px; cursor:pointer; color:var(--ink); }
   @media (max-width: 860px) { main { grid-template-columns:1fr; height:auto; } #inbox { max-height:45vh; } }
 </style>
 </head>
@@ -109,7 +116,65 @@ async function show(type, id, flash) {
     }
     view.append(box);
   }
-  if (type === "flight_alert") await actionPanel(view, id, flash);
+  if (type === "flight_alert") { askPanel(view, id); await actionPanel(view, id, flash); }
+}
+
+// "Ask AI": the agent (agent/) answers by walking the ontology's links and searching the wiki.
+function askPanel(view, alertId) {
+  view.append($("h3", {textContent: "Ask AI about this alert"}));
+  const box = $("div", {className: "ask"});
+  const input = $("input", {placeholder: "e.g. Why is this flight late?"});
+  const go = $("button", {className: "do", type: "submit", textContent: "Ask"});
+  const out = $("div");
+  const suggest = $("div", {className: "suggest"});
+  for (const q of ["Why is this flight late?", "How many legs back does the delay start?",
+                   "What priority should this alert get according to the SOP?"]) {
+    const b = $("button", {type: "button", textContent: q});
+    b.onclick = () => { input.value = q; form.requestSubmit(); };
+    suggest.append(b);
+  }
+  const form = $("form", {}, input, go);
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    go.disabled = true;
+    out.replaceChildren($("div", {className: "small", textContent: "Thinking: the agent is looking things up in the ontology and the wiki. This can take 20 to 60 seconds."}));
+    let r;
+    try { r = await api("/api/ask", {question: input.value, alert_id: alertId}); }
+    catch (e) { r = {error: "Could not reach the server."}; }
+    go.disabled = false;
+    out.replaceChildren();
+    if (r.error && !r.answer) return out.append($("div", {className: "bad", textContent: r.error}));
+    // **bold** from the model becomes <b>; everything else stays plain text (no HTML from the model).
+    const answer = $("div", {className: "answer"});
+    r.answer.split(/\*\*(.+?)\*\*/g).forEach((part, i) => answer.append(i % 2 ? $("b", {textContent: part}) : part));
+    out.append(answer);
+    if (r.citations && r.citations.length) {
+      const cites = $("div", {className: "cites small"}, "Checked: ");
+      for (const c of r.citations) {
+        if (O.object_types[c.type]) {          // an object in the data: click to open it
+          const a = $("a", {className: "obj", textContent: c.id});
+          a.onclick = () => show(c.type, c.id);
+          cites.append(a);
+        } else {                               // a wiki section: shown, not clickable
+          cites.append($("span", {className: "tag", textContent: "wiki: " + c.id}));
+        }
+      }
+      out.append(cites);
+    }
+    if (r.steps && r.steps.length) {
+      const list = $("ol");
+      for (const s of r.steps) list.append($("li", {textContent: `${s.tool}(${JSON.stringify(s.input)}) → ${s.output}`}));
+      out.append($("details", {}, $("summary", {textContent: `What the agent did (${r.steps.length} steps)`}), list));
+    }
+    out.append($("div", {className: "small", textContent: `Answered by ${r.model} (${r.provider}).` + (r.error ? " Error: " + r.error : "")}));
+    if (r.changed_alert) {
+      const b = $("button", {className: "do", type: "button", textContent: "The agent changed this alert. Refresh"});
+      b.onclick = () => show("flight_alert", alertId);
+      out.append(b);
+    }
+  };
+  box.append(suggest, form, out);
+  view.append($("div", {className: "card"}, box));
 }
 
 async function actionPanel(view, id, flash) {
