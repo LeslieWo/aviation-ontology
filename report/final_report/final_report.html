@@ -59,17 +59,17 @@ with five object types, six link types and three action types, load one full mon
 <p>For each paper we give its contribution, what we liked (<em>+</em>) and its limitation for our purpose (<em>&minus;</em>).</p>
 <h3>Ontologies</h3>
 <ul>
-<li><strong>Gruber [1]</strong> defines an ontology as an explicit specification of a conceptualization and proposes writing it in a system-independent form. <em>+</em> The definition gives a clear design test: every concept is written down once. <em>&minus;</em> It does not say how to evaluate an ontology.</li>
-<li><strong>Guarino [2]</strong> proposes ontology-driven information systems, in which the ontology shapes the interface and application logic. <em>+</em> It ties the ontology to the whole system, which is the design we test (our interface has no flight-specific code). <em>&minus;</em> It is a position paper with no empirical test.</li>
-<li><strong>Noy and McGuinness [3]</strong> give an iterative method: define scope, then classes, properties and instances. <em>+</em> Concrete steps that we followed directly. <em>&minus;</em> It covers static knowledge only and says nothing about actions or rules for changing data.</li>
+<li><strong>Gruber [1]</strong> defines an ontology as an explicit specification of a conceptualization and proposes writing it in a system-independent form. <em>+</em> A clear design test: every concept is written down once. <em>&minus;</em> No guidance on evaluation.</li>
+<li><strong>Guarino [2]</strong> proposes ontology-driven information systems, in which the ontology shapes the interface and application logic. <em>+</em> It ties the ontology to the whole system, the design we test. <em>&minus;</em> A position paper with no empirical test.</li>
+<li><strong>Noy and McGuinness [3]</strong> give an iterative method: define scope, then classes, properties and instances. <em>+</em> Concrete steps we followed. <em>&minus;</em> Static knowledge only; nothing on actions or rules.</li>
 <li><strong>Iyengar et al. [4]</strong> build an aviation safety knowledge graph on an ontology of seven entity types over 68,681 NTSB records, queried by an LLM. <em>+</em> A full pipeline from raw aviation records to answers. <em>&minus;</em> No accuracy figures, so the ontology's effect is not measured.</li>
 <li><strong>Naghdipour et al. [5]</strong> release an aircraft-maintenance knowledge graph on the ZORRO ontology with provenance, and test it with competency questions. <em>+</em> Explicit evaluation through concrete questions, an idea we use for RQ4. <em>&minus;</em> It covers engine maintenance only, not flight operations or delays.</li>
 <li><strong>Shao et al. [6]</strong> benchmark whether ontologies help agents solve tasks; adding an ontology to retrieval raises success from 38.7% to 44.8%. <em>+</em> It measures the ontology's benefit directly. <em>&minus;</em> None of its tasks is from aviation.</li>
 </ul>
 <h3>Delay propagation through aircraft rotations</h3>
 <ul>
-<li><strong>AhmadBeygi et al. [7]</strong> study propagation with data from two US carriers and show that schedules with little slack let one late flight push back later ones. <em>+</em> It links propagation to how aircraft are routed, which motivates our previous-leg link. <em>&minus;</em> It works at the schedule level, not at the level of individual delayed flights and their causes.</li>
-<li><strong>Fleurquin et al. [8]</strong> characterize delay propagation across the whole US network with 2010 data, focusing on aircraft rotations and network topology. <em>+</em> Network-wide scale with real data. <em>&minus;</em> The network view does not explain why one particular flight is late, and the data are from 2010.</li>
+<li><strong>AhmadBeygi et al. [7]</strong> study propagation with data from two US carriers and show that schedules with little slack let one late flight push back later ones. <em>+</em> It links propagation to aircraft routing, which motivates our previous-leg link. <em>&minus;</em> Schedule level, not individual delayed flights.</li>
+<li><strong>Fleurquin et al. [8]</strong> characterize delay propagation across the whole US network with 2010 data, focusing on aircraft rotations and network topology. <em>+</em> Network-wide scale with real data. <em>&minus;</em> It does not explain why one particular flight is late.</li>
 <li><strong>FlightSense [9]</strong> adds rotation-chain features (previous arrival delay, turnaround time, cumulative aircraft delay) to a delay predictor; test AUC rises from 0.732 to 0.879 across its feature versions. <em>+</em> Evidence that the previous leg carries real signal. <em>&minus;</em> A random train/test split, so it does not test prediction on later dates.</li>
 <li><strong>Zhou [10]</strong> models how much delay is absorbed during turnaround and rebuilds the previous leg by tail number, as we do. <em>+</em> Absorption may explain some of our cases where a late aircraft does not make the next flight late. <em>&minus;</em> One leg only; multi-leg rotations are left as future work.</li>
 </ul>
@@ -80,8 +80,7 @@ with five object types, six link types and three action types, load one full mon
   <li>A derived link, <em>previous leg of the same aircraft</em>, with explicit rules for when two flights are joined.</li>
   <li>A one-month analysis showing that 91.7% of "Late aircraft" alerts with a linked previous leg follow a previous leg at least 15 minutes late.</li>
   <li>An account of where the link fails (aircraft swaps, ordering by scheduled time, missing cause codes).</li>
-  <li>An LLM agent whose tools are generated from the ontology and whose actions pass the same rules, evaluated on 27 SQL-graded questions.</li>
-  <li>An operations wiki with retrieval and cited LLM answers, evaluated on 20 questions, and both wired into the alert page as an "Ask AI" box.</li>
+  <li>An LLM agent that uses the ontology as its tools and an operations wiki it can cite, both evaluated and both on the alert page as an "Ask AI" box.</li>
 </ol>
 
 <h2>1.3 Methodology and Results</h2>
@@ -119,7 +118,7 @@ nothing.</p>
 <h3>Step 5: An agent that uses the ontology as tools</h3>
 <p>The agent's tools are generated from the ontology: read an object, follow a link, list links, and one tool per action. Action tools call the same rule-checked functions as the interface, so the agent cannot write to the database any other way, and its changes are logged with the actor <code>agent</code>. The system prompt is also built from the ontology, with the open alert as context. The loop stops after 10 tool calls; an object ID counts as a citation only if a tool returned it and the answer mentions it.</p>
 <h3>Step 6: An operations wiki</h3>
-<p>Following the custom content sources of Palantir's AIP Assist, which let an assistant cite an organization's own procedures, we built a small wiki. Five pages, one per object type, are generated from the ontology; two are written by hand: an operations SOP (priority thresholds, assignment, resolution notes; thresholds marked as the team's choice) and data definitions with the known failure cases above. Pages are split into sections and ranked with BM25. An LLM answers from the top three sections only and must cite each claim as <code>[page §section]</code>. The agent gets a <code>search_wiki</code> tool, and the alert page has an "Ask AI" box that sends the question and the open alert to the agent and shows its answer, the objects it checked and its steps.</p>
+<p>Following the custom content sources of Palantir's AIP Assist, which let an assistant cite an organization's own procedures, we built a small wiki. Five pages, one per object type, are generated from the ontology; two are written by hand: an operations SOP (priority thresholds, assignment, resolution notes; thresholds marked as the team's choice) and data definitions with the known failure cases above. Pages are split into sections and ranked with BM25 (standard library only, with light stemming and a stopword list); below a relevance floor the wiki answers that it has no information instead of guessing. An LLM answers from the top three sections only and must cite each claim as <code>[page §section]</code>. The agent gets a <code>search_wiki</code> tool, and the alert page has an "Ask AI" box that sends the question and the open alert to the agent and shows its answer, the objects it checked and its steps.</p>
 
 <h3>Results</h3>
 <table>
@@ -146,7 +145,7 @@ nothing.</p>
 alert, an unknown priority, a blank resolution note, and three changes to an already resolved alert. All six are
 rejected. After the first two rejections the audit log is still empty; after three valid actions (set priority,
 assign, resolve) it holds exactly three entries, each with the state before and after.</p>
-<p><strong>RQ4.</strong> Both evaluations use Claude Sonnet 5.5. Questions and expected answers were fixed before the runs: the agent's from SQL queries on January 2015, the wiki's by the page and section that answers them.</p>
+<p><strong>RQ4.</strong> Both evaluations use Claude Sonnet 5.5. Questions and expected answers were fixed before the runs: the agent's from SQL queries on January 2015, the wiki's by the page and section that answers them. "Legs back" counts previous legs for as long as each arrived 15 or more minutes late. Cause questions use only alerts whose previous leg was itself 15 or more minutes late, because for the 808 others "the previous leg caused it" would be wrong; after trial runs showed that "the leg that caused it" was read two ways, the questions name the previous leg explicitly.</p>
 <table>
 <tr><th>Evaluation</th><th>Result</th></tr>
 <tr><td>Agent, 27 questions (8 cause, 6 legs back, 5 lookup, 8 action)</td><td>26 correct (96%); 2.9 tool calls per question</td></tr>
@@ -154,7 +153,7 @@ assign, resolve) it holds exactly three entries, each with the state before and 
 <tr><td>Wiki retrieval, 20 questions</td><td>hit@1 80%, hit@3 100%</td></tr>
 <tr><td>Wiki LLM answers citing the expected section</td><td>20 of 20; 0 citations to sections not retrieved</td></tr>
 </table>
-<p>The agent's one miss traced a five-leg delay chain only four legs back and said so. We read all 20 wiki answers: all agree with the wiki, but one presents the SOP's note convention as a rule of the Resolve action, which the code does not enforce. Two caveats: both question sets were written by the people who built the components, and there were no out-of-scope questions, so we did not test whether the wiki declines to answer. The agent ran through OpenRouter and the wiki through the Claude Code CLI.</p>
+<p>The agent's one miss traced a five-leg delay chain only four legs back and said so. All four retrieval misses at rank 1 still had the right section in the top three; each came from a related section sharing more surface words with the question, a known limit of BM25. We read all 20 wiki answers: all agree with the wiki, but one presents the SOP's note convention as a rule of the Resolve action, which the code does not enforce. Two caveats: both question sets were written by the people who built the components, and there were no out-of-scope questions, so we did not test whether the wiki declines to answer. The agent ran through OpenRouter and the wiki through the Claude Code CLI. A free Groq model was tried first, but its daily request limit stopped the run after 15 questions (14 passed), so it is not reported.</p>
 
 
 <h2>1.4 Conclusion</h2>
@@ -163,11 +162,11 @@ assign, resolve) it holds exactly three entries, each with the state before and 
 
 <h2>1.5 Team Member Contributions</h2>
 <ul>
-<li><strong>Siyuan (Ash) Liang:</strong> the ontology (object, link and action types), the data pipeline and the previous-leg link, the action rules and audit log, the January 2015 analysis and figures, the web interface including the "Ask AI" box and the agent's Claude Code CLI provider, the LLM run of the wiki evaluation, integration of all parts, and this report.</li>
-<li><strong>Joe Zou:</strong> the LLM agent: tools and system prompt generated from the ontology, the tool-calling loop with citations, the model adapters (OpenRouter, Groq, Anthropic) and their tests, and the 27 SQL-graded evaluation questions and their run.</li>
-<li><strong>Ni Li:</strong> the operations wiki: pages generated from the ontology, the hand-written SOP and data-caveat pages, BM25 search, cited answers, the 20 evaluation questions and the retrieval evaluation, and their tests.</li>
+<li><strong>Siyuan (Ash) Liang:</strong> the ontology, data pipeline and previous-leg link, action rules and audit log, the January 2015 analysis and figures, the web interface and its "Ask AI" box, the LLM run of the wiki evaluation, integration, and this report.</li>
+<li><strong>Joe Zou:</strong> the LLM agent: ontology-generated tools and prompt, the tool-calling loop with citations, the model adapters and tests, and the 27 SQL-graded evaluation questions and their run.</li>
+<li><strong>Ni Li:</strong> the operations wiki: generated and hand-written pages, BM25 search, cited answers, the 20 evaluation questions, the retrieval evaluation and tests.</li>
 </ul>
-<p class="small"><em>AI use.</em> We used AI coding assistants (Claude Code) to write code and draft text. Every number in this report comes from code and results committed to the repository, and we checked the main figures against the database.</p>
+<p class="small"><em>AI use.</em> We used AI coding assistants (Claude Code) to write code and draft text. Every number here comes from code and results in the repository; we checked the main figures against the database.</p>
 
 <h2>References</h2>
 <ol class="refs">
