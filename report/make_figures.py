@@ -65,14 +65,17 @@ ax.set_title("Alerts by origin airport (top 8)")
 fig.savefig(OUT / "fig3_alerts_by_airport.png")
 
 # Figure 4: previous-leg check for Late aircraft alerts
-total, late15 = q("select count(*), sum(case when p.arr_delay>=15 then 1 else 0 end) "
-                  "from flight f join flight_alert a on a.flight_id=f.flight_id "
-                  "join flight p on p.flight_id=f.prev_flight_id where f.main_cause='Late aircraft'")[0]
+total, late15, under15 = q("select count(*), sum(case when p.arr_delay>=15 then 1 else 0 end), "
+                           "sum(case when p.arr_delay<15 then 1 else 0 end) "
+                           "from flight f join flight_alert a on a.flight_id=f.flight_id "
+                           "join flight p on p.flight_id=f.prev_flight_id where f.main_cause='Late aircraft'")[0]
+unknown = total - late15 - under15          # previous leg has no arrival delay recorded
 no_prev = q("select count(*) from flight f join flight_alert a on a.flight_id=f.flight_id "
             "where f.main_cause='Late aircraft' and f.prev_flight_id is null")[0][0]
-fig, ax = plt.subplots(figsize=(7, 3.2))
+fig, ax = plt.subplots(figsize=(7, 3.4))
 parts = [("Previous leg late (>= 15 min)", late15, C2),
-         ("Previous leg not late", total - late15, C),
+         ("Previous leg < 15 min late", under15, C),
+         ("Previous leg has no arrival delay recorded", unknown, "#8fb1d6"),
          ("No previous leg linked", no_prev, "#bbbbbb")]
 left = 0
 for name, v, col in parts:

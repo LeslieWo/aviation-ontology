@@ -4,7 +4,7 @@ Questions: 20
 
 | Metric | Value |
 |---|---|
-| Retrieval hit@1 | 75% |
+| Retrieval hit@1 | 80% |
 | Retrieval hit@3 | 100% |
 | Answers citing the correct page and section | 100% |
 
@@ -19,7 +19,7 @@ Questions: 20
 | 7 | What counts as a flight alert? | data_definitions §1. What counts as an alert | yes | yes | yes |
 | 8 | How many minutes of arrival delay triggers an alert? | data_definitions §1. What counts as an alert | yes | yes | yes |
 | 9 | How is a flight's previous leg found? | data_definitions §2. How the previous leg is derived | no | yes | yes |
-| 10 | When is a previous leg not linked? | data_definitions §2. How the previous leg is derived | no | yes | yes |
+| 10 | When is a previous leg not linked? | data_definitions §2. How the previous leg is derived | yes | yes | yes |
 | 11 | What is a flight's main delay cause? | data_definitions §3. The main-cause rule | yes | yes | yes |
 | 12 | Why might a late-aircraft alert have an on-time previous leg? Could an aircraft swap at the gate explain it? | data_definitions §4. Known problem: aircraft swaps | yes | yes | yes |
 | 13 | Why can the previous-leg order be wrong for flights that ran very late? | data_definitions §5. Known problem: ordering by scheduled departure | yes | yes | yes |
@@ -37,7 +37,6 @@ All 5 misses below still have the expected section in the top 3 (hit@3 = 100%) a
 
 - Q4 "Who should a late-aircraft alert be assigned to?" ranked **flight_alert §1. Properties** first instead of sop §2. When and to whom to assign. Query words shared with the wrong section: ['alert', 'assigned']. Shared with the right one: ['aircraft', 'alert', 'late'].
 - Q9 "How is a flight's previous leg found?" ranked **data_definitions §5. Known problem: ordering by scheduled departure** first instead of data_definitions §2. How the previous leg is derived. Query words shared with the wrong section: ['flight', 'found', 'leg', 'previous']. Shared with the right one: ['flight', 'found', 'leg', 'previous'].
-- Q10 "When is a previous leg not linked?" ranked **data_definitions §4. Known problem: aircraft swaps** first instead of data_definitions §2. How the previous leg is derived. Query words shared with the wrong section: ['leg', 'linked', 'previous']. Shared with the right one: ['leg', 'linked', 'previous'].
 - Q14 "Why does main_cause stay empty for flights delayed less than 15 minutes?" ranked **data_definitions §3. The main-cause rule** first instead of data_definitions §6. Known problem: missing cause codes below 15 minutes. Query words shared with the wrong section: ['15', 'cause', 'delayed', 'empty', 'flight', 'less', 'main', 'minute']. Shared with the right one: ['15', 'cause', 'delayed', 'flight', 'main', 'minute'].
 - Q15 "What actions can be performed on a flight alert?" ranked **sop §3. What a resolution note must contain** first instead of flight_alert §3. Actions and rules. Query words shared with the wrong section: ['action', 'alert', 'flight']. Shared with the right one: ['action', 'alert'].
 

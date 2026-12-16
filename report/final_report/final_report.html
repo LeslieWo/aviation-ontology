@@ -137,16 +137,16 @@ read the same API and learn the links only from the ontology file.</p>
 <figcaption><strong>Figure 2.</strong> Alerts by main delay cause, January 2015 (n = 28,495). "Late aircraft"
 (orange) is the largest single cause. Legend: orange = Late aircraft, blue = other causes.</figcaption></figure>
 <figure><img src="../figures_2015-01/fig4_previous_leg.png" alt="Previous leg check">
-<figcaption><strong>Figure 3.</strong> For the 13,879 "Late aircraft" alerts: previous leg late (orange), not late
-(blue), or not linked (grey).</figcaption></figure>
+<figcaption><strong>Figure 3.</strong> For the 13,879 "Late aircraft" alerts: previous leg at least 15 min late (orange), less than 15 min late
+(dark blue), no arrival delay recorded (light blue), or no previous leg linked (grey).</figcaption></figure>
 </div>
 <p><strong>RQ2.</strong> Almost half of all alerts are coded "Late aircraft" (Figure 2). Walking one link back,
 91.7% of those with a linked previous leg follow a previous leg that was at least 15 minutes late (Figure 3). The
 first week of January alone gives 94%, so the share is stable within the month, although the week is part of the
 month and is not an independent test. The link therefore explains most "Late aircraft" alerts in one step, which
 would otherwise take three joins.</p>
-<p><strong>Where it fails.</strong> 1,099 alerts (8.3% of those linked) have a previous leg that was <em>not</em>
-late. Likely reasons: (i) the airline swapped aircraft, so the tail number in the data is not the aircraft that was
+<p><strong>Where it fails.</strong> 808 alerts (6.1% of those linked) have a previous leg that arrived less than
+15 minutes late, and 291 (2.2%) have a previous leg with no arrival delay recorded. Likely reasons for the 808: (i) the airline swapped aircraft, so the tail number in the data is not the aircraft that was
 waited for; (ii) we order by <em>scheduled</em> departure, which can be wrong for flights more than ten hours late;
 (iii) possibly, a delay with another root cause recorded as "Late aircraft". 648 alerts have no linked previous leg,
 for example because the flight was the aircraft's first of the month or the previous flight landed at a different
@@ -166,7 +166,7 @@ derived previous-leg link explained 91.7% of linked "Late aircraft" alerts in a 
 and make no accuracy claim, and the usefulness of the ontology for operators was argued, not measured with users.</p>
 <p><strong>Future work.</strong> (1) Test other months or the full year to see whether the 92% share holds across
 seasons. (2) Follow the link more than one step to measure how far a delay travels along a rotation, which Zhou [10]
-lists as future work. (3) Add a weather object to explain the remaining 8%. (4) Evaluate the ontology with
+lists as future work. (3) Add a weather object to explain the remaining 6%. (4) Evaluate the ontology with
 competency questions [5] or with an agent benchmark in the style of [6], measuring whether it improves answers to
 operational questions. (5) Use the ontology as the feature source for a predictor like [9] and compare.</p>
 

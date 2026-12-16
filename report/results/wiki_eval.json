@@ -1,7 +1,7 @@
 {
   "summary": {
     "n_questions": 20,
-    "hit_at_1": 0.75,
+    "hit_at_1": 0.8,
     "hit_at_3": 1.0,
     "cited_correctly_share": 1.0
   },
@@ -99,7 +99,7 @@
       ],
       "hit_at_1": false,
       "hit_at_3": true,
-      "answer": "- **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign]",
+      "answer": "- **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg. [data_definitions §4. Known problem: aircraft swaps] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign]",
       "cited_correctly": true
     },
     {
@@ -230,20 +230,20 @@
       "retrieved": [
         {
           "page": "data_definitions",
-          "section": "4. Known problem: aircraft swaps"
-        },
-        {
-          "page": "data_definitions",
           "section": "2. How the previous leg is derived"
         },
         {
           "page": "data_definitions",
           "section": "3. The main-cause rule"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
         }
       ],
-      "hit_at_1": false,
+      "hit_at_1": true,
       "hit_at_3": true,
-      "answer": "In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps] For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule]",
+      "answer": "For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg. [data_definitions §4. Known problem: aircraft swaps]",
       "cited_correctly": true
     },
     {
@@ -291,7 +291,7 @@
       ],
       "hit_at_1": true,
       "hit_at_3": true,
-      "answer": "In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign] A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule]",
+      "answer": "In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg. [data_definitions §4. Known problem: aircraft swaps] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign] A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule]",
       "cited_correctly": true
     },
     {
@@ -315,7 +315,7 @@
       ],
       "hit_at_1": true,
       "hit_at_3": true,
-      "answer": "An aircraft's flights are sorted by **scheduled**, not actual, departure time\nto find the previous leg (see §2). [data_definitions §5. Known problem: ordering by scheduled departure] For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps]",
+      "answer": "An aircraft's flights are sorted by **scheduled**, not actual, departure time\nto find the previous leg (see §2). [data_definitions §5. Known problem: ordering by scheduled departure] For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg. [data_definitions §4. Known problem: aircraft swaps]",
       "cited_correctly": true
     },
     {
@@ -339,7 +339,7 @@
       ],
       "hit_at_1": false,
       "hit_at_3": true,
-      "answer": "A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule] The delay-cause columns in the raw data (and therefore `main_cause`) are only\npopulated for flights that arrived 15 minutes late or more. [data_definitions §6. Known problem: missing cause codes below 15 minutes] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps]",
+      "answer": "A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule] The delay-cause columns in the raw data (and therefore `main_cause`) are only\npopulated for flights that arrived 15 minutes late or more. [data_definitions §6. Known problem: missing cause codes below 15 minutes] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg. [data_definitions §4. Known problem: aircraft swaps]",
       "cited_correctly": true
     },
     {
