@@ -5,7 +5,8 @@ example Foundry's official documentation and tutorials use, so every concept her
 in the official material.
 
 The Python part is about 700 lines, plus three web pages (a table view, a toy sandbox and a design game).
-It uses only the Python standard library. There is nothing to install.
+It uses only the Python standard library. There is nothing to install, except the Anthropic SDK if
+you want the LLM agent (`agent/`) to call a real model.
 
 ## What problem it solves
 
@@ -143,6 +144,36 @@ five levels, and every step you get right adds a piece to the blueprint on the r
 
 The correct answers for the first four levels are not written in the game page; they are read from
 `ontology.py`. Only the question wording, the wrong options and the explanations are written by hand.
+
+## Agent
+
+`agent/` is an LLM agent that explains delay alerts by calling the ontology as tools, the way
+Palantir's AIP chatbots do (see `report/team_plan.md`).
+
+- `agent/tools.py` generates the tools from `ontology.py`: `get_object`, `follow_link`, `list_links`,
+  and one tool per action. The action tools call `actions.py` and nothing else, so the rules and the
+  action log apply to the agent exactly as to a click in the UI; the log records the actor as `agent`.
+  A `search_wiki` tool appears only when the `wiki/` package exists.
+- `agent/prompt.py` generates the system prompt: the task, then the tools, then the ontology, then
+  the alert the user has open.
+- `agent/run.py` is the loop. It stops after 10 tool calls, and it counts an ID as a citation only
+  if a tool returned it and the answer mentions it.
+- `agent/llm.py` is the only file that talks to a model. Tests use its scripted fake, so `make test`
+  needs no network and no key.
+
+To ask the real model (Claude, through Anthropic's SDK; this is the one part of the project that
+needs an install):
+
+```sh
+pip install anthropic
+export ANTHROPIC_API_KEY=...        # never write the key into a file in this repository
+python3 -m agent.run "What caused this alert?" --alert A-2015-01-01_AA210_ORD_1000
+```
+
+The evaluation uses all of January 2015 (`make month` builds `data/month/aviation_2015-01.db` from
+`data/raw/`). `python3 -m agent.eval build` picks the questions with SQL and writes
+`agent/eval_questions.json`; `make eval` asks the agent every question on a copy of that database and
+writes `report/results/agent_eval.json` and `agent_eval.md`.
 
 ## How it differs from Foundry
 
