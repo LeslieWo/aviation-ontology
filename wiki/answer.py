@@ -87,15 +87,65 @@ class AnthropicModel(Model):
         return resp.content[0].text
 
 
+ANSWER_INSTRUCTIONS = (
+    "You answer questions for flight-delay operations staff, using only the wiki "
+    "sections you are given. Cite every claim with the section's tag, exactly as "
+    "written, for example [sop §1. Setting an alert's priority]. Do not use outside "
+    "knowledge. If the sections do not answer the question, reply exactly: "
+    + NOTHING_FOUND + " Keep the answer to three sentences or fewer."
+)
+
+
+def _sections_prompt(question, sections):
+    context = "\n\n".join(f"[{s['page']} §{s['section']}]\n{s['text']}" for s in sections)
+    return f"Sections:\n{context}\n\nQuestion: {question}"
+
+
+class ClaudeCLIModel(Model):
+    """Real LLM through the Claude Code CLI (`claude -p`), billed to the account the
+    CLI is logged in to. Needs no API key in the environment. The CLI runs with no
+    tools, no MCP servers and no settings files, and with our own system prompt,
+    so the model sees only the instructions and the retrieved sections.
+
+    `run` is injectable so tests can replace the subprocess call."""
+
+    def __init__(self, model_name="sonnet", run=None):
+        self.model_name = model_name
+        self._run = run or self._subprocess
+        self.calls = []          # per call: served model IDs and reported cost
+
+    @staticmethod
+    def _subprocess(args, prompt):
+        import subprocess
+        done = subprocess.run(args, input=prompt, capture_output=True, text=True, timeout=300)
+        if done.returncode != 0:
+            raise RuntimeError(f"claude CLI failed ({done.returncode}): {done.stderr.strip()[:300]}")
+        return done.stdout
+
+    def generate(self, question, sections):
+        import json
+        args = ["claude", "-p", "--model", self.model_name, "--tools", "",
+                "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "",
+                "--system-prompt", ANSWER_INSTRUCTIONS, "--output-format", "json"]
+        out = json.loads(self._run(args, _sections_prompt(question, sections)))
+        if out.get("is_error"):
+            raise RuntimeError(f"claude CLI returned an error: {str(out.get('result'))[:300]}")
+        self.calls.append({"served_models": sorted((out.get("modelUsage") or {}).keys()),
+                           "cost_usd": out.get("total_cost_usd")})
+        return out.get("result", "").strip()
+
+
 def _default_model():
     return ExtractiveModel()
 
 
-def answer(question, k=3, model=None, search_fn=None):
+def answer(question, k=3, model=None, search_fn=None, add_missing_citations=True):
     """Answer `question`, citing every claim as "[page §section]".
 
     Returns a plain string. If no relevant section is found, returns
-    NOTHING_FOUND instead of guessing.
+    NOTHING_FOUND instead of guessing. The evaluation of a real LLM passes
+    add_missing_citations=False, so it measures the citations the model wrote
+    itself rather than the ones the safety net below adds.
     """
     search_fn = search_fn or search_mod.search
     results = search_fn(question, k)
@@ -108,7 +158,7 @@ def answer(question, k=3, model=None, search_fn=None):
     # Safety net: if the model (a real LLM, say) forgot to cite, append
     # citations for the sections it was given so every answer still names
     # its sources.
-    if not CITATION_RE.search(text):
+    if add_missing_citations and text != NOTHING_FOUND and not CITATION_RE.search(text):
         cites = " ".join(f"[{s['page']} §{s['section']}]" for s in results)
         text = f"{text} {cites}"
     return text

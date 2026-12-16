@@ -1,6 +1,6 @@
 PY ?= python3
 MONTH_DB = data/month/aviation_2015-01.db
-.PHONY: help demo load test serve clean month eval wiki wiki-eval
+.PHONY: help demo load test serve clean month eval wiki wiki-eval wiki-eval-llm
 
 help:
 	@echo "make demo      build the database from the bundled sample (10 fake flights, a few seconds)"
@@ -12,6 +12,7 @@ help:
 	@echo "make eval      run the agent evaluation (needs AGENT_PROVIDER, AGENT_MODEL and that provider's key)"
 	@echo "make wiki      regenerate the wiki's per-object-type pages from ontology.py"
 	@echo "make wiki-eval run the wiki's retrieval/citation evaluation"
+	@echo "make wiki-eval-llm  the same questions answered by Claude through the logged-in Claude Code CLI"
 
 START ?= 2015-01-01
 END ?= 2015-01-07
@@ -42,6 +43,9 @@ wiki:
 
 wiki-eval:
 	$(PY) wiki/eval.py
+
+wiki-eval-llm:
+	$(PY) wiki/eval.py --model claude-cli
 
 clean:
 	rm -f aviation.db

@@ -1,9 +1,11 @@
 """Evaluate retrieval and citations against wiki/eval_questions.json.
 
-    python3 wiki/eval.py
+    python3 wiki/eval.py                      # extractive answers, no API
+    python3 wiki/eval.py --model claude-cli   # a real LLM through the Claude Code CLI
 
-Writes report/results/wiki_eval.json (per-question detail and the summary
-numbers) and report/results/wiki_eval.md (a short human-readable table).
+The default writes report/results/wiki_eval.json and .md. The claude-cli run writes
+report/results/wiki_eval_llm.json and .md, and measures only the citations the model
+wrote itself (the answer() safety net that adds missing citations is turned off).
 """
 import json
 import os
@@ -21,7 +23,7 @@ def _matches(result, page, section):
     return result["page"] == page and result["section"] == section
 
 
-def evaluate(questions_path=QUESTIONS_PATH, k=3):
+def evaluate(questions_path=QUESTIONS_PATH, k=3, model=None, add_missing_citations=True):
     with open(questions_path, encoding="utf-8") as f:
         questions = json.load(f)
 
@@ -34,10 +36,13 @@ def evaluate(questions_path=QUESTIONS_PATH, k=3):
         hit1 += at1
         hit3 += at3
 
-        ans = answer.answer(q["question"], k=k)
+        ans = answer.answer(q["question"], k=k, model=model,
+                            add_missing_citations=add_missing_citations)
         expected_tag = f"[{q['page']} §{q['section']}]"
         cited = expected_tag in ans
         cited_correctly += cited
+        given = {f"[{r['page']} §{r['section']}]" for r in results}
+        tags = answer.CITATION_RE.findall(ans)
 
         rows.append({
             "id": q["id"], "question": q["question"],
@@ -45,6 +50,9 @@ def evaluate(questions_path=QUESTIONS_PATH, k=3):
             "retrieved": [{"page": r["page"], "section": r["section"]} for r in results],
             "hit_at_1": at1, "hit_at_3": at3,
             "answer": ans, "cited_correctly": cited,
+            "cited_anything": bool(tags),
+            "cited_sections_not_given": sorted(set(tags) - given),
+            "said_not_found": ans.strip() == answer.NOTHING_FOUND,
         })
 
     n = len(questions)
@@ -117,7 +125,66 @@ def write_reports(result, out_dir=RESULTS_DIR):
     return json_path, md_path
 
 
+def write_llm_reports(result, model, out_dir=RESULTS_DIR):
+    """Report for a real-LLM run: what the model cited by itself, per question."""
+    import datetime
+    os.makedirs(out_dir, exist_ok=True)
+    rows = result["rows"]
+    n = len(rows)
+    served = sorted({m for c in model.calls for m in c["served_models"]})
+    cost = sum(c["cost_usd"] or 0 for c in model.calls)
+    s = result["summary"]
+    s.update({
+        "model_requested": model.model_name, "served_models": served,
+        "run_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "cited_anything_share": sum(r["cited_anything"] for r in rows) / n if n else 0.0,
+        "answers_citing_a_section_not_given": sum(bool(r["cited_sections_not_given"]) for r in rows),
+        "said_not_found": sum(r["said_not_found"] for r in rows),
+        "reported_cost_usd": round(cost, 4),
+    })
+    json_path = os.path.join(out_dir, "wiki_eval_llm.json")
+    md_path = os.path.join(out_dir, "wiki_eval_llm.md")
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2, ensure_ascii=False)
+    lines = [
+        "# Wiki evaluation with a real LLM", "",
+        f"- Model requested: `{s['model_requested']}`; served: {', '.join(f'`{m}`' for m in served)}",
+        "- Called through the Claude Code CLI (`claude -p`) with no tools, no MCP servers and our own system prompt.",
+        f"- Run: {s['run_at']}. Cost reported by the CLI: ${s['reported_cost_usd']}.",
+        "- The answer() safety net that appends missing citations was off, so the citation numbers are the model's own.",
+        "",
+        "| Measure | Value |", "|---|---|",
+        f"| Questions | {n} |",
+        f"| Retrieval hit@3 (the model saw the right section) | {s['hit_at_3']:.0%} |",
+        f"| Answers citing the expected section | {s['cited_correctly_share']:.0%} |",
+        f"| Answers with at least one citation | {s['cited_anything_share']:.0%} |",
+        f"| Answers citing a section they were not given | {s['answers_citing_a_section_not_given']} |",
+        f"| Answers saying the wiki does not cover it | {s['said_not_found']} |",
+        "", "## Answers", "",
+    ]
+    for r in rows:
+        mark = "yes" if r["cited_correctly"] else "NO"
+        lines.append(f"**Q{r['id']}. {r['question']}** (expected {r['expected_page']} §{r['expected_section']}; "
+                     f"cited expected: {mark})")
+        lines.append("")
+        lines.append("> " + r["answer"].replace("\n", " "))
+        lines.append("")
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return json_path, md_path
+
+
 if __name__ == "__main__":
+    if "--model" in sys.argv and sys.argv[sys.argv.index("--model") + 1] == "claude-cli":
+        llm = answer.ClaudeCLIModel()
+        result = evaluate(model=llm, add_missing_citations=False)
+        json_path, md_path = write_llm_reports(result, llm)
+        s = result["summary"]
+        print(f"cited expected = {s['cited_correctly_share']:.0%}, cited anything = {s['cited_anything_share']:.0%}, "
+              f"bad citations = {s['answers_citing_a_section_not_given']}, cost = ${s['reported_cost_usd']}")
+        print(f"wrote {json_path}")
+        print(f"wrote {md_path}")
+        sys.exit(0)
     result = evaluate()
     json_path, md_path = write_reports(result)
     s = result["summary"]

@@ -131,6 +131,43 @@ class FakeModelCase(unittest.TestCase):
         text = answer.answer("What priority should a 4-hour delay get?", model=fake)
         self.assertRegex(text, CITATION_RE)
 
+    def test_safety_net_can_be_turned_off(self):
+        # The LLM evaluation measures the model's own citations, so the net must stay out of the way.
+        fake = answer.FakeModel({"priority": "Use the team's threshold table."})
+        text = answer.answer("What priority should this get?", model=fake, add_missing_citations=False)
+        self.assertNotRegex(text, CITATION_RE)
+
+
+class ClaudeCLIModelCase(unittest.TestCase):
+    """The CLI adapter, with the subprocess replaced: no network, no account needed."""
+
+    def fake_run(self, reply):
+        seen = {}
+
+        def run(args, prompt):
+            seen["args"], seen["prompt"] = args, prompt
+            return reply
+        return run, seen
+
+    def test_sends_sections_and_reads_result(self):
+        import json
+        run, seen = self.fake_run(json.dumps({
+            "result": "High. [sop §1. Setting an alert's priority]", "is_error": False,
+            "modelUsage": {"claude-sonnet-5-5": {}}, "total_cost_usd": 0.01}))
+        model = answer.ClaudeCLIModel(run=run)
+        text = model.generate("What priority?", [{"page": "sop", "section": "1. Setting an alert's priority",
+                                                  "text": "High: 180 minutes or more.", "score": 3.0}])
+        self.assertEqual(text, "High. [sop §1. Setting an alert's priority]")
+        self.assertIn("[sop §1. Setting an alert's priority]\nHigh: 180 minutes or more.", seen["prompt"])
+        self.assertEqual(seen["args"][seen["args"].index("--tools") + 1], "")      # no tools
+        self.assertEqual(model.calls, [{"served_models": ["claude-sonnet-5-5"], "cost_usd": 0.01}])
+
+    def test_cli_error_is_raised_not_answered(self):
+        import json
+        run, _ = self.fake_run(json.dumps({"result": "rate limited", "is_error": True}))
+        with self.assertRaises(RuntimeError):
+            answer.ClaudeCLIModel(run=run).generate("q", [{"page": "p", "section": "1. s", "text": "t", "score": 1}])
+
 
 if __name__ == "__main__":
     unittest.main()

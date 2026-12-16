@@ -1,0 +1,559 @@
+{
+  "summary": {
+    "n_questions": 20,
+    "hit_at_1": 0.8,
+    "hit_at_3": 1.0,
+    "cited_correctly_share": 1.0,
+    "model_requested": "sonnet",
+    "served_models": [
+      "claude-sonnet-5-5"
+    ],
+    "run_at": "2026-12-16T00:50:25",
+    "cited_anything_share": 1.0,
+    "answers_citing_a_section_not_given": 0,
+    "said_not_found": 0,
+    "reported_cost_usd": 0.1364
+  },
+  "rows": [
+    {
+      "id": 1,
+      "question": "What priority should a 4-hour delay get?",
+      "expected_page": "sop",
+      "expected_section": "1. Setting an alert's priority",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A 4-hour delay is 240 minutes, which meets the High threshold of delay_minutes >= 180, so the alert should be set to High [sop §1. Setting an alert's priority]. High is the top of the three allowed values, so a \"Weather\" main cause would not change the result [sop §1. Setting an alert's priority]. A resolved alert's priority can no longer be changed [sop §1. Setting an alert's priority].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 2,
+      "question": "How much extra priority does a weather delay get?",
+      "expected_page": "sop",
+      "expected_section": "1. Setting an alert's priority",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A weather delay of at least 90 minutes raises the alert's priority by one level (for example, Medium → High) when the flight's `main_cause` is \"Weather\"; this escalation is the team's choice, made because weather delays are more likely to cascade to the aircraft's later legs [sop §1. Setting an alert's priority]. A resolved alert's priority can no longer be changed [sop §1. Setting an alert's priority].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 3,
+      "question": "How long do I have to assign a high-priority alert?",
+      "expected_page": "sop",
+      "expected_section": "2. When and to whom to assign",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "Assign a High-priority alert within 15 minutes of it appearing in the inbox [sop §2. When and to whom to assign]. This target is the team's choice; the code does not enforce a time limit, only that an assignee must exist before the alert can be resolved [sop §2. When and to whom to assign].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 4,
+      "question": "Who should a late-aircraft alert be assigned to?",
+      "expected_page": "sop",
+      "expected_section": "2. When and to whom to assign",
+      "retrieved": [
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "A late-aircraft alert should preferably go to whoever is already handling the earlier alert on the same aircraft, since they have the context from following the \"Previous leg\" link; otherwise, the general rule is to assign to the ops staff member on duty for the alert's origin airport [sop §2. When and to whom to assign]. Be aware that the previous-leg link can point at the wrong aircraft after a gate swap: in January 2015, 808 (6.1%) of 13,231 linked late-aircraft alerts had a previous leg arriving less than 15 minutes late, likely for this reason, and the data alone cannot detect it [data_definitions §4. Known problem: aircraft swaps].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 5,
+      "question": "What three things must a resolution note mention?",
+      "expected_page": "sop",
+      "expected_section": "3. What a resolution note must contain",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "3. What a resolution note must contain"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        },
+        {
+          "page": "airport",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A resolution note must state, in a short sentence each, (1) what was done for the passengers or the flight (for example, rebooked, compensated, or no action needed); (2) the delay's root cause in the operator's own words, if it differs from `main_cause` or if `main_cause` is empty; and (3) whether the issue is likely to recur on the aircraft's later legs that day (relevant when the cause is \"Late aircraft\") [sop §3. What a resolution note must contain].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 6,
+      "question": "Is writing just 'done' an acceptable resolution note?",
+      "expected_page": "sop",
+      "expected_section": "3. What a resolution note must contain",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "3. What a resolution note must contain"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        },
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "No, a note of just \"done\" does not meet the standard: the note must state in short sentences what was done for the passengers or flight, the root cause (if it differs from `main_cause` or `main_cause` is empty), and whether the issue is likely to recur on the aircraft's later legs that day [sop §3. What a resolution note must contain]. The code will still accept it, since it takes any non-blank text, but this is a team convention that `actions.py` does not check [sop §3. What a resolution note must contain].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 7,
+      "question": "What counts as a flight alert?",
+      "expected_page": "data_definitions",
+      "expected_section": "1. What counts as an alert",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "flight",
+          "section": "2. Links"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A flight becomes a flight alert when its arrival delay (`arr_delay`) is 60 minutes or more (`ontology.ALERT_DELAY_MINUTES`), and every such flight gets exactly one alert [data_definitions §1. What counts as an alert]. This is a fixed rule rather than a per-flight judgment call, so no flight under 60 minutes late gets an alert, even if it was disruptive in other ways, such as a cancellation [data_definitions §1. What counts as an alert].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 8,
+      "question": "How many minutes of arrival delay triggers an alert?",
+      "expected_page": "data_definitions",
+      "expected_section": "1. What counts as an alert",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A flight becomes an alert when its arrival delay is 60 minutes or more, and no flight under 60 minutes late gets one, even if it was disrupted in other ways, such as a cancellation [data_definitions §1. What counts as an alert].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 9,
+      "question": "How is a flight's previous leg found?",
+      "expected_page": "data_definitions",
+      "expected_section": "2. How the previous leg is derived",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "5. Known problem: ordering by scheduled departure"
+        },
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "flight",
+          "section": "2. Links"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "An aircraft's flights are sorted by scheduled (not actual) departure time and date, and the previous leg is the one just before the flight in that order, with no link made if that earlier flight was cancelled or landed somewhere other than where this flight departs from [data_definitions §2. How the previous leg is derived]. For a flight that ran more than about ten hours late, real departure order can differ from scheduled order, so the leg found this way may not be the one that actually preceded it [data_definitions §5. Known problem: ordering by scheduled departure].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 10,
+      "question": "When is a previous leg not linked?",
+      "expected_page": "data_definitions",
+      "expected_section": "2. How the previous leg is derived",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A previous leg is left unlinked when the earlier flight was cancelled, since it never flew and so cannot be the real previous leg [data_definitions §2. How the previous leg is derived]. It is also left unlinked when the earlier flight landed somewhere other than where this flight departs from, because a leg is missing from the data and forcing a link would point to the wrong flight [data_definitions §2. How the previous leg is derived].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 11,
+      "question": "What is a flight's main delay cause?",
+      "expected_page": "data_definitions",
+      "expected_section": "3. The main-cause rule",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        },
+        {
+          "page": "data_definitions",
+          "section": "6. Known problem: missing cause codes below 15 minutes"
+        },
+        {
+          "page": "flight",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A flight's `main_cause` is whichever of the five delay categories (air system, security, airline, late aircraft, weather) has the most delay minutes for that flight [data_definitions §3. The main-cause rule]. It is empty for flights that arrived less than 15 minutes late, because the raw data only reports cause minutes from 15 minutes up [data_definitions §6. Known problem: missing cause codes below 15 minutes]. A \"Late aircraft\" cause means the aircraft arrived late from its previous flight, which can be true even when no previous leg is linked [data_definitions §3. The main-cause rule].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 12,
+      "question": "Why might a late-aircraft alert have an on-time previous leg? Could an aircraft swap at the gate explain it?",
+      "expected_page": "data_definitions",
+      "expected_section": "4. Known problem: aircraft swaps",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "Yes, an aircraft swap at the gate is a likely explanation: the linked tail number is the aircraft that actually flew, while the \"late aircraft\" code reflects the aircraft operations was originally waiting on, which may have been a different plane, so the link can point at the wrong one [data_definitions §4. Known problem: aircraft swaps]. In January 2015, 808 of 13,231 late-aircraft alerts with a linked previous leg (6.1%) had a previous leg that arrived less than 15 minutes late [data_definitions §4. Known problem: aircraft swaps]. You can't confirm a swap for any particular alert, because there is no way to detect it from the data alone [data_definitions §4. Known problem: aircraft swaps].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 13,
+      "question": "Why can the previous-leg order be wrong for flights that ran very late?",
+      "expected_page": "data_definitions",
+      "expected_section": "5. Known problem: ordering by scheduled departure",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "5. Known problem: ordering by scheduled departure"
+        },
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "Previous legs are found by sorting an aircraft's flights by scheduled, not actual, departure time, so for a flight that ran more than about ten hours late, the real departure order can differ from the scheduled order [data_definitions §5. Known problem: ordering by scheduled departure]. As a result, the \"previous leg\" found this way may not be the flight that actually preceded it in the aircraft's rotation that day [data_definitions §5. Known problem: ordering by scheduled departure].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 14,
+      "question": "Why does main_cause stay empty for flights delayed less than 15 minutes?",
+      "expected_page": "data_definitions",
+      "expected_section": "6. Known problem: missing cause codes below 15 minutes",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        },
+        {
+          "page": "data_definitions",
+          "section": "6. Known problem: missing cause codes below 15 minutes"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "The raw data only fills the delay-cause columns, and therefore `main_cause`, for flights that arrived 15 minutes late or more, so a flight delayed by less than that has no cause recorded at all [data_definitions §6. Known problem: missing cause codes below 15 minutes] [data_definitions §3. The main-cause rule]. The sections given don't say why the raw data is limited to that threshold.",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 15,
+      "question": "What actions can be performed on a flight alert?",
+      "expected_page": "flight_alert",
+      "expected_section": "3. Actions and rules",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "3. What a resolution note must contain"
+        },
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "Three actions can be performed on a flight alert: **Set priority** (not allowed once the alert is resolved), **Assign** (a resolved alert can't be reassigned, and assigning sets the status to In progress), and **Resolve** (requires an assignee first and sets the status to Resolved) [flight_alert §3. Actions and rules]. Resolving also requires a resolution note stating what was done, the root cause if it differs from `main_cause` or that field is empty, and whether the issue is likely to recur on later legs that day [sop §3. What a resolution note must contain].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 16,
+      "question": "Can a resolved alert's priority still be changed?",
+      "expected_page": "flight_alert",
+      "expected_section": "3. Actions and rules",
+      "retrieved": [
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "No, a resolved alert's priority can no longer be changed [flight_alert §3. Actions and rules] [sop §1. Setting an alert's priority].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 17,
+      "question": "What does assigning an alert do to its status?",
+      "expected_page": "flight_alert",
+      "expected_section": "3. Actions and rules",
+      "retrieved": [
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "Assigning an alert sets its status to \"In progress\" automatically, so there is no separate step for that [sop §2. When and to whom to assign] [flight_alert §3. Actions and rules]. A resolved alert cannot be reassigned [flight_alert §3. Actions and rules].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 18,
+      "question": "Which link connects a flight to its previous leg and its next leg?",
+      "expected_page": "flight",
+      "expected_section": "2. Links",
+      "retrieved": [
+        {
+          "page": "flight",
+          "section": "2. Links"
+        },
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "data_definitions",
+          "section": "5. Known problem: ordering by scheduled departure"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A flight connects to its previous leg through the **Previous leg of the same aircraft** link and to its next leg through the **Next leg of the same aircraft** link, both of which point to a Flight [flight §2. Links].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 19,
+      "question": "What properties does an airport object have?",
+      "expected_page": "airport",
+      "expected_section": "1. Properties",
+      "retrieved": [
+        {
+          "page": "airport",
+          "section": "1. Properties"
+        },
+        {
+          "page": "flight",
+          "section": "2. Links"
+        },
+        {
+          "page": "flight",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "An airport object has code (the primary key, a three-letter code such as JFK), name (in full), city and state [airport §1. Properties]. It also has lat (used to place it on the map, empty when the raw data has none), lon, and tz_hours (the time difference in hours from the busiest airport, negative meaning further west, used to put local times on one shared clock) [airport §1. Properties].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    },
+    {
+      "id": 20,
+      "question": "What is an aircraft object's primary key?",
+      "expected_page": "aircraft",
+      "expected_section": "1. Properties",
+      "retrieved": [
+        {
+          "page": "aircraft",
+          "section": "1. Properties"
+        },
+        {
+          "page": "airline",
+          "section": "1. Properties"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "The primary key of an aircraft object is **tail_number** (text), the unique ID painted on an aircraft [aircraft §1. Properties].",
+      "cited_correctly": true,
+      "cited_anything": true,
+      "cited_sections_not_given": [],
+      "said_not_found": false
+    }
+  ]
+}
