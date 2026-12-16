@@ -1,0 +1,22 @@
+[
+  {"id": 1, "question": "What priority should a 4-hour delay get?", "page": "sop", "section": "1. Setting an alert's priority"},
+  {"id": 2, "question": "How much extra priority does a weather delay get?", "page": "sop", "section": "1. Setting an alert's priority"},
+  {"id": 3, "question": "How long do I have to assign a high-priority alert?", "page": "sop", "section": "2. When and to whom to assign"},
+  {"id": 4, "question": "Who should a late-aircraft alert be assigned to?", "page": "sop", "section": "2. When and to whom to assign"},
+  {"id": 5, "question": "What three things must a resolution note mention?", "page": "sop", "section": "3. What a resolution note must contain"},
+  {"id": 6, "question": "Is writing just 'done' an acceptable resolution note?", "page": "sop", "section": "3. What a resolution note must contain"},
+  {"id": 7, "question": "What counts as a flight alert?", "page": "data_definitions", "section": "1. What counts as an alert"},
+  {"id": 8, "question": "How many minutes of arrival delay triggers an alert?", "page": "data_definitions", "section": "1. What counts as an alert"},
+  {"id": 9, "question": "How is a flight's previous leg found?", "page": "data_definitions", "section": "2. How the previous leg is derived"},
+  {"id": 10, "question": "When is a previous leg not linked?", "page": "data_definitions", "section": "2. How the previous leg is derived"},
+  {"id": 11, "question": "What is a flight's main delay cause?", "page": "data_definitions", "section": "3. The main-cause rule"},
+  {"id": 12, "question": "Why might a late-aircraft alert have an on-time previous leg? Could an aircraft swap at the gate explain it?", "page": "data_definitions", "section": "4. Known problem: aircraft swaps"},
+  {"id": 13, "question": "Why can the previous-leg order be wrong for flights that ran very late?", "page": "data_definitions", "section": "5. Known problem: ordering by scheduled departure"},
+  {"id": 14, "question": "Why does main_cause stay empty for flights delayed less than 15 minutes?", "page": "data_definitions", "section": "6. Known problem: missing cause codes below 15 minutes"},
+  {"id": 15, "question": "What actions can be performed on a flight alert?", "page": "flight_alert", "section": "3. Actions and rules"},
+  {"id": 16, "question": "Can a resolved alert's priority still be changed?", "page": "flight_alert", "section": "3. Actions and rules"},
+  {"id": 17, "question": "What does assigning an alert do to its status?", "page": "flight_alert", "section": "3. Actions and rules"},
+  {"id": 18, "question": "Which link connects a flight to its previous leg and its next leg?", "page": "flight", "section": "2. Links"},
+  {"id": 19, "question": "What properties does an airport object have?", "page": "airport", "section": "1. Properties"},
+  {"id": 20, "question": "What is an aircraft object's primary key?", "page": "aircraft", "section": "1. Properties"}
+]

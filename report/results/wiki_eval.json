@@ -1,0 +1,490 @@
+{
+  "summary": {
+    "n_questions": 20,
+    "hit_at_1": 0.75,
+    "hit_at_3": 1.0,
+    "cited_correctly_share": 1.0
+  },
+  "rows": [
+    {
+      "id": 1,
+      "question": "What priority should a 4-hour delay get?",
+      "expected_page": "sop",
+      "expected_section": "1. Setting an alert's priority",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "An alert's priority is based on its delay, `delay_minutes` (the flight's\narrival delay). [sop §1. Setting an alert's priority] A flight becomes a flight alert when its arrival delay (`arr_delay`) is 60\nminutes or more (`ontology.ALERT_DELAY_MINUTES`). [data_definitions §1. What counts as an alert] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 2,
+      "question": "How much extra priority does a weather delay get?",
+      "expected_page": "sop",
+      "expected_section": "1. Setting an alert's priority",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "An alert's priority is based on its delay, `delay_minutes` (the flight's\narrival delay). [sop §1. Setting an alert's priority] A flight becomes a flight alert when its arrival delay (`arr_delay`) is 60\nminutes or more (`ontology.ALERT_DELAY_MINUTES`). [data_definitions §1. What counts as an alert] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 3,
+      "question": "How long do I have to assign a high-priority alert?",
+      "expected_page": "sop",
+      "expected_section": "2. When and to whom to assign",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign] - **Set priority** (params: priority). [flight_alert §3. Actions and rules] An alert's priority is based on its delay, `delay_minutes` (the flight's\narrival delay). [sop §1. Setting an alert's priority]",
+      "cited_correctly": true
+    },
+    {
+      "id": 4,
+      "question": "Who should a late-aircraft alert be assigned to?",
+      "expected_page": "sop",
+      "expected_section": "2. When and to whom to assign",
+      "retrieved": [
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "- **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign]",
+      "cited_correctly": true
+    },
+    {
+      "id": 5,
+      "question": "What three things must a resolution note mention?",
+      "expected_page": "sop",
+      "expected_section": "3. What a resolution note must contain",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "3. What a resolution note must contain"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        },
+        {
+          "page": "airport",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A resolution note is required before an alert can be resolved\n(see [flight_alert §3](flight_alert.md)). [sop §3. What a resolution note must contain] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties] - **code** (text) (primary key): Airport code, three letters such as JFK\n- **name** (text): Airport name, in full\n- **city** (text): City\n- **state** (text): State\n- **lat** (real): Latitude, used to place it on the map; empty when the raw data has none\n- **lon** (real): Longitude\n- **tz_hours** (int): Time difference in hours from the busiest airport (negative means further west). [airport §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 6,
+      "question": "Is writing just 'done' an acceptable resolution note?",
+      "expected_page": "sop",
+      "expected_section": "3. What a resolution note must contain",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "3. What a resolution note must contain"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        },
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A resolution note is required before an alert can be resolved\n(see [flight_alert §3](flight_alert.md)). [sop §3. What a resolution note must contain] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties] - **Set priority** (params: priority). [flight_alert §3. Actions and rules]",
+      "cited_correctly": true
+    },
+    {
+      "id": 7,
+      "question": "What counts as a flight alert?",
+      "expected_page": "data_definitions",
+      "expected_section": "1. What counts as an alert",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "flight",
+          "section": "2. Links"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A flight becomes a flight alert when its arrival delay (`arr_delay`) is 60\nminutes or more (`ontology.ALERT_DELAY_MINUTES`). [data_definitions §1. What counts as an alert] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign] - **Origin airport** → Airport\n- **Destination airport** → Airport\n- **Operating airline** → Airline\n- **Operating aircraft** → Aircraft\n- **Previous leg of the same aircraft** → Flight\n- **Alerts for this flight** → Flight alert\n- **Next leg of the same aircraft** → Flight. [flight §2. Links]",
+      "cited_correctly": true
+    },
+    {
+      "id": 8,
+      "question": "How many minutes of arrival delay triggers an alert?",
+      "expected_page": "data_definitions",
+      "expected_section": "1. What counts as an alert",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        },
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A flight becomes a flight alert when its arrival delay (`arr_delay`) is 60\nminutes or more (`ontology.ALERT_DELAY_MINUTES`). [data_definitions §1. What counts as an alert] An alert's priority is based on its delay, `delay_minutes` (the flight's\narrival delay). [sop §1. Setting an alert's priority] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 9,
+      "question": "How is a flight's previous leg found?",
+      "expected_page": "data_definitions",
+      "expected_section": "2. How the previous leg is derived",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "5. Known problem: ordering by scheduled departure"
+        },
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "flight",
+          "section": "2. Links"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "An aircraft's flights are sorted by **scheduled**, not actual, departure time\nto find the previous leg (see §2). [data_definitions §5. Known problem: ordering by scheduled departure] For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] - **Origin airport** → Airport\n- **Destination airport** → Airport\n- **Operating airline** → Airline\n- **Operating aircraft** → Aircraft\n- **Previous leg of the same aircraft** → Flight\n- **Alerts for this flight** → Flight alert\n- **Next leg of the same aircraft** → Flight. [flight §2. Links]",
+      "cited_correctly": true
+    },
+    {
+      "id": 10,
+      "question": "When is a previous leg not linked?",
+      "expected_page": "data_definitions",
+      "expected_section": "2. How the previous leg is derived",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        },
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps] For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule]",
+      "cited_correctly": true
+    },
+    {
+      "id": 11,
+      "question": "What is a flight's main delay cause?",
+      "expected_page": "data_definitions",
+      "expected_section": "3. The main-cause rule",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        },
+        {
+          "page": "data_definitions",
+          "section": "6. Known problem: missing cause codes below 15 minutes"
+        },
+        {
+          "page": "flight",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule] The delay-cause columns in the raw data (and therefore `main_cause`) are only\npopulated for flights that arrived 15 minutes late or more. [data_definitions §6. Known problem: missing cause codes below 15 minutes] - **flight_id** (text) (primary key): Flight ID: date_airline and flight number_origin_scheduled departure\n- **date** (text): Flight date\n- **airline** (text): Operating airline code\n- **flight_number** (text): Flight number\n- **tail_number** (text): Tail number of the operating aircraft, may be empty\n- **origin** (text): Origin airport code\n- **destination** (text): Destination airport code\n- **sched_dep** (text): Scheduled departure time, HH:MM in the origin airport's local time\n- **sched_arr** (text): Scheduled arrival time, HH:MM in the destination airport's local time\n- **dep_delay** (int): Departure delay in minutes, negative means early\n- **arr_delay** (int): Arrival delay in minutes, negative means early\n- **cancelled** (int): Cancelled flag, 1 = cancelled\n- **distance** (int): Distance in miles\n- **main_cause** (text): Main delay cause: the largest of the five delay categories in the data\n- **prev_flight_id** (text): Previous leg ID, the flight this aircraft flew just before; empty if none is found. [flight §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 12,
+      "question": "Why might a late-aircraft alert have an on-time previous leg? Could an aircraft swap at the gate explain it?",
+      "expected_page": "data_definitions",
+      "expected_section": "4. Known problem: aircraft swaps",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign] A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule]",
+      "cited_correctly": true
+    },
+    {
+      "id": 13,
+      "question": "Why can the previous-leg order be wrong for flights that ran very late?",
+      "expected_page": "data_definitions",
+      "expected_section": "5. Known problem: ordering by scheduled departure",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "5. Known problem: ordering by scheduled departure"
+        },
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "An aircraft's flights are sorted by **scheduled**, not actual, departure time\nto find the previous leg (see §2). [data_definitions §5. Known problem: ordering by scheduled departure] For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps]",
+      "cited_correctly": true
+    },
+    {
+      "id": 14,
+      "question": "Why does main_cause stay empty for flights delayed less than 15 minutes?",
+      "expected_page": "data_definitions",
+      "expected_section": "6. Known problem: missing cause codes below 15 minutes",
+      "retrieved": [
+        {
+          "page": "data_definitions",
+          "section": "3. The main-cause rule"
+        },
+        {
+          "page": "data_definitions",
+          "section": "6. Known problem: missing cause codes below 15 minutes"
+        },
+        {
+          "page": "data_definitions",
+          "section": "4. Known problem: aircraft swaps"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "A flight's `main_cause` is whichever of the five delay categories (air\nsystem, security, airline, late aircraft, weather) has the most delay\nminutes for that flight. [data_definitions §3. The main-cause rule] The delay-cause columns in the raw data (and therefore `main_cause`) are only\npopulated for flights that arrived 15 minutes late or more. [data_definitions §6. Known problem: missing cause codes below 15 minutes] In January 2015, 13,879 alerts have \"Late aircraft\" as their main cause;\n13,231 of those have a linked previous leg, and of those, 12,132 (91.7%)\nreally were delayed 15+ minutes. [data_definitions §4. Known problem: aircraft swaps]",
+      "cited_correctly": true
+    },
+    {
+      "id": 15,
+      "question": "What actions can be performed on a flight alert?",
+      "expected_page": "flight_alert",
+      "expected_section": "3. Actions and rules",
+      "retrieved": [
+        {
+          "page": "sop",
+          "section": "3. What a resolution note must contain"
+        },
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "data_definitions",
+          "section": "1. What counts as an alert"
+        }
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "answer": "A resolution note is required before an alert can be resolved\n(see [flight_alert §3](flight_alert.md)). [sop §3. What a resolution note must contain] - **Set priority** (params: priority). [flight_alert §3. Actions and rules] A flight becomes a flight alert when its arrival delay (`arr_delay`) is 60\nminutes or more (`ontology.ALERT_DELAY_MINUTES`). [data_definitions §1. What counts as an alert]",
+      "cited_correctly": true
+    },
+    {
+      "id": 16,
+      "question": "Can a resolved alert's priority still be changed?",
+      "expected_page": "flight_alert",
+      "expected_section": "3. Actions and rules",
+      "retrieved": [
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "sop",
+          "section": "1. Setting an alert's priority"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "- **Set priority** (params: priority). [flight_alert §3. Actions and rules] An alert's priority is based on its delay, `delay_minutes` (the flight's\narrival delay). [sop §1. Setting an alert's priority] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 17,
+      "question": "What does assigning an alert do to its status?",
+      "expected_page": "flight_alert",
+      "expected_section": "3. Actions and rules",
+      "retrieved": [
+        {
+          "page": "flight_alert",
+          "section": "3. Actions and rules"
+        },
+        {
+          "page": "sop",
+          "section": "2. When and to whom to assign"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "- **Set priority** (params: priority). [flight_alert §3. Actions and rules] Assign every High-priority alert within 15 minutes of it appearing in the\ninbox, and every Medium or Low-priority alert within one hour. [sop §2. When and to whom to assign] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 18,
+      "question": "Which link connects a flight to its previous leg and its next leg?",
+      "expected_page": "flight",
+      "expected_section": "2. Links",
+      "retrieved": [
+        {
+          "page": "flight",
+          "section": "2. Links"
+        },
+        {
+          "page": "data_definitions",
+          "section": "2. How the previous leg is derived"
+        },
+        {
+          "page": "data_definitions",
+          "section": "5. Known problem: ordering by scheduled departure"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "- **Origin airport** → Airport\n- **Destination airport** → Airport\n- **Operating airline** → Airline\n- **Operating aircraft** → Aircraft\n- **Previous leg of the same aircraft** → Flight\n- **Alerts for this flight** → Flight alert\n- **Next leg of the same aircraft** → Flight. [flight §2. Links] For a given flight, its \"previous leg\" is the same aircraft's flight that\nran right before it, found by sorting that aircraft's flights by **scheduled**\n(not actual) departure time and date, and taking the one just before it in\nthat order.\n\nTwo cases are deliberately left unlinked:\n\n- The earlier flight was cancelled (it never actually flew, so it cannot be\n  the real previous leg).\n- The earlier flight landed somewhere other than where this flight departs\n  from. [data_definitions §2. How the previous leg is derived] An aircraft's flights are sorted by **scheduled**, not actual, departure time\nto find the previous leg (see §2). [data_definitions §5. Known problem: ordering by scheduled departure]",
+      "cited_correctly": true
+    },
+    {
+      "id": 19,
+      "question": "What properties does an airport object have?",
+      "expected_page": "airport",
+      "expected_section": "1. Properties",
+      "retrieved": [
+        {
+          "page": "airport",
+          "section": "1. Properties"
+        },
+        {
+          "page": "flight",
+          "section": "2. Links"
+        },
+        {
+          "page": "flight",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "- **code** (text) (primary key): Airport code, three letters such as JFK\n- **name** (text): Airport name, in full\n- **city** (text): City\n- **state** (text): State\n- **lat** (real): Latitude, used to place it on the map; empty when the raw data has none\n- **lon** (real): Longitude\n- **tz_hours** (int): Time difference in hours from the busiest airport (negative means further west). [airport §1. Properties] - **Origin airport** → Airport\n- **Destination airport** → Airport\n- **Operating airline** → Airline\n- **Operating aircraft** → Aircraft\n- **Previous leg of the same aircraft** → Flight\n- **Alerts for this flight** → Flight alert\n- **Next leg of the same aircraft** → Flight. [flight §2. Links] - **flight_id** (text) (primary key): Flight ID: date_airline and flight number_origin_scheduled departure\n- **date** (text): Flight date\n- **airline** (text): Operating airline code\n- **flight_number** (text): Flight number\n- **tail_number** (text): Tail number of the operating aircraft, may be empty\n- **origin** (text): Origin airport code\n- **destination** (text): Destination airport code\n- **sched_dep** (text): Scheduled departure time, HH:MM in the origin airport's local time\n- **sched_arr** (text): Scheduled arrival time, HH:MM in the destination airport's local time\n- **dep_delay** (int): Departure delay in minutes, negative means early\n- **arr_delay** (int): Arrival delay in minutes, negative means early\n- **cancelled** (int): Cancelled flag, 1 = cancelled\n- **distance** (int): Distance in miles\n- **main_cause** (text): Main delay cause: the largest of the five delay categories in the data\n- **prev_flight_id** (text): Previous leg ID, the flight this aircraft flew just before; empty if none is found. [flight §1. Properties]",
+      "cited_correctly": true
+    },
+    {
+      "id": 20,
+      "question": "What is an aircraft object's primary key?",
+      "expected_page": "aircraft",
+      "expected_section": "1. Properties",
+      "retrieved": [
+        {
+          "page": "aircraft",
+          "section": "1. Properties"
+        },
+        {
+          "page": "airline",
+          "section": "1. Properties"
+        },
+        {
+          "page": "flight_alert",
+          "section": "1. Properties"
+        }
+      ],
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "answer": "- **tail_number** (text) (primary key): Tail number, the unique ID painted on an aircraft. [aircraft §1. Properties] - **code** (text) (primary key): Airline code, two letters such as AA\n- **name** (text): Airline name, in full. [airline §1. Properties] - **alert_id** (text) (primary key): Alert ID: A- followed by the flight ID\n- **flight_id** (text): Flight ID of the flight this alert is about\n- **delay_minutes** (int): Arrival delay in minutes\n- **status** (text): Status: Open / In progress / Resolved\n- **priority** (text): Priority: High / Medium / Low, empty until set\n- **assignee** (text): Assignee, empty until assigned\n- **resolution_note** (text): Resolution note. [flight_alert §1. Properties]",
+      "cited_correctly": true
+    }
+  ]
+}
