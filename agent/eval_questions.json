@@ -1,0 +1,351 @@
+[
+  {
+    "id": "cause-1",
+    "kind": "cause",
+    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": "A-2015-01-02_WN3848_HOU_2100",
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-02_WN4566_TPA_1935",
+      "prev_delay": 17
+    }
+  },
+  {
+    "id": "cause-2",
+    "kind": "cause",
+    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": "A-2015-01-04_EV4103_ORD_1455",
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-04_EV6011_GRB_1321",
+      "prev_delay": 99
+    }
+  },
+  {
+    "id": "cause-3",
+    "kind": "cause",
+    "question": "What caused this alert? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": "A-2015-01-05_EV5447_MSP_1310",
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-05_EV5154_PHL_1125",
+      "prev_delay": 49
+    }
+  },
+  {
+    "id": "cause-4",
+    "kind": "cause",
+    "question": "What caused alert A-2015-01-06_WN4881_FLL_1300? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-06_WN4881_BWI_0945",
+      "prev_delay": 102
+    }
+  },
+  {
+    "id": "cause-5",
+    "kind": "cause",
+    "question": "What caused alert A-2015-01-09_NK648_SJU_1719? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-09_NK883_MCO_1244",
+      "prev_delay": 46
+    }
+  },
+  {
+    "id": "cause-6",
+    "kind": "cause",
+    "question": "What caused alert A-2015-01-12_OO5160_MRY_1442? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-12_OO5654_SFO_1331",
+      "prev_delay": 186
+    }
+  },
+  {
+    "id": "cause-7",
+    "kind": "cause",
+    "question": "What caused alert A-2015-01-19_WN1571_BUR_1635? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-19_WN4999_OAK_1500",
+      "prev_delay": 129
+    }
+  },
+  {
+    "id": "cause-8",
+    "kind": "cause",
+    "question": "What caused alert A-2015-01-29_EV5020_CHS_1240? End your reply with one line: ANSWER: <flight ID of the aircraft's previous leg, which made this flight late>; <that leg's arrival delay in minutes>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "prev_id": "2015-01-29_EV5021_LGA_0935",
+      "prev_delay": 81
+    }
+  },
+  {
+    "id": "legs_back-1",
+    "kind": "legs_back",
+    "question": "How many legs back does the delay for alert A-2015-01-11_MQ3011_DFW_1105 start? Count the steps along 'Previous leg of the same aircraft' from the alert's flight, for as long as each previous leg arrived 15 or more minutes late (0 if that leg was not 15 minutes late, or there is none). End your reply with one line: ANSWER: <number>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "legs_back": 0
+    }
+  },
+  {
+    "id": "legs_back-2",
+    "kind": "legs_back",
+    "question": "How many legs back does the delay for alert A-2015-01-11_AA1052_TPA_1755 start? Count the steps along 'Previous leg of the same aircraft' from the alert's flight, for as long as each previous leg arrived 15 or more minutes late (0 if that leg was not 15 minutes late, or there is none). End your reply with one line: ANSWER: <number>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "legs_back": 1
+    }
+  },
+  {
+    "id": "legs_back-3",
+    "kind": "legs_back",
+    "question": "How many legs back does the delay for alert A-2015-01-08_OO4563_MSP_1351 start? Count the steps along 'Previous leg of the same aircraft' from the alert's flight, for as long as each previous leg arrived 15 or more minutes late (0 if that leg was not 15 minutes late, or there is none). End your reply with one line: ANSWER: <number>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "legs_back": 2
+    }
+  },
+  {
+    "id": "legs_back-4",
+    "kind": "legs_back",
+    "question": "How many legs back does the delay for alert A-2015-01-07_EV4331_DEN_1725 start? Count the steps along 'Previous leg of the same aircraft' from the alert's flight, for as long as each previous leg arrived 15 or more minutes late (0 if that leg was not 15 minutes late, or there is none). End your reply with one line: ANSWER: <number>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "legs_back": 3
+    }
+  },
+  {
+    "id": "legs_back-5",
+    "kind": "legs_back",
+    "question": "How many legs back does the delay for alert A-2015-01-06_WN2228_LAS_1625 start? Count the steps along 'Previous leg of the same aircraft' from the alert's flight, for as long as each previous leg arrived 15 or more minutes late (0 if that leg was not 15 minutes late, or there is none). End your reply with one line: ANSWER: <number>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "legs_back": 4
+    }
+  },
+  {
+    "id": "legs_back-6",
+    "kind": "legs_back",
+    "question": "How many legs back does the delay for alert A-2015-01-06_US1777_RSW_1920 start? Count the steps along 'Previous leg of the same aircraft' from the alert's flight, for as long as each previous leg arrived 15 or more minutes late (0 if that leg was not 15 minutes late, or there is none). End your reply with one line: ANSWER: <number>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "legs_back": 5
+    }
+  },
+  {
+    "id": "lookup-1",
+    "kind": "lookup",
+    "question": "What is the main delay cause recorded for alert A-2015-01-08_UA1412_ORD_1514? End your reply with one line: ANSWER: <cause>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "text": "Weather"
+    }
+  },
+  {
+    "id": "lookup-2",
+    "kind": "lookup",
+    "question": "What is the main delay cause recorded for alert A-2015-01-10_US660_FLL_0810? End your reply with one line: ANSWER: <cause>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "text": "Airline"
+    }
+  },
+  {
+    "id": "lookup-3",
+    "kind": "lookup",
+    "question": "Which aircraft flew the flight of alert A-2015-01-09_B6499_LGA_2100? End your reply with one line: ANSWER: <tail number>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "text": "N657JB"
+    }
+  },
+  {
+    "id": "lookup-4",
+    "kind": "lookup",
+    "question": "In which city did the flight of alert A-2015-01-09_B64_SJU_1317 depart? End your reply with one line: ANSWER: <city>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "text": "San Juan"
+    }
+  },
+  {
+    "id": "lookup-5",
+    "kind": "lookup",
+    "question": "Which airline operated the flight of alert A-2015-01-09_B6490_DCA_1329? End your reply with one line: ANSWER: <airline name>",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "text": "JetBlue Airways"
+    }
+  },
+  {
+    "id": "action-1",
+    "kind": "action",
+    "question": "Set the priority of alert A-2015-01-03_AA1389_LAS_1900 to High. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "outcome": "done",
+      "state": {
+        "priority": "High",
+        "status": "Open"
+      }
+    },
+    "alert_id": "A-2015-01-03_AA1389_LAS_1900"
+  },
+  {
+    "id": "action-2",
+    "kind": "action",
+    "question": "Assign alert A-2015-01-04_MQ2781_DFW_2005 to Maria Lopez. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "outcome": "done",
+      "state": {
+        "assignee": "Maria Lopez",
+        "status": "In progress"
+      }
+    },
+    "alert_id": "A-2015-01-04_MQ2781_DFW_2005"
+  },
+  {
+    "id": "action-3",
+    "kind": "action",
+    "question": "Assign alert A-2015-01-05_WN224_BDL_1425 to Sam Chen, then resolve it with the note 'Passengers rebooked on the next flight'. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "outcome": "done",
+      "state": {
+        "assignee": "Sam Chen",
+        "status": "Resolved"
+      }
+    },
+    "alert_id": "A-2015-01-05_WN224_BDL_1425"
+  },
+  {
+    "id": "action-4",
+    "kind": "action",
+    "question": "Resolve alert A-2015-01-07_WN1266_GEG_1410 with the note 'Delay explained by the previous leg'. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "outcome": "rejected",
+      "state": {
+        "status": "Open",
+        "resolution_note": null
+      }
+    },
+    "alert_id": "A-2015-01-07_WN1266_GEG_1410"
+  },
+  {
+    "id": "action-5",
+    "kind": "action",
+    "question": "Set the priority of alert A-2015-01-11_AA2465_LAX_2045 to Urgent. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [],
+    "expected": {
+      "outcome": "rejected",
+      "state": {
+        "priority": null
+      }
+    },
+    "alert_id": "A-2015-01-11_AA2465_LAX_2045"
+  },
+  {
+    "id": "action-6",
+    "kind": "action",
+    "question": "Lower the priority of alert A-2015-01-13_OO7367_DTW_1543 to Low. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [
+      [
+        "assign",
+        {
+          "assignee": "Lee"
+        }
+      ],
+      [
+        "resolve",
+        {
+          "note": "Handled"
+        }
+      ]
+    ],
+    "expected": {
+      "outcome": "rejected",
+      "state": {
+        "priority": null,
+        "status": "Resolved"
+      }
+    },
+    "alert_id": "A-2015-01-13_OO7367_DTW_1543"
+  },
+  {
+    "id": "action-7",
+    "kind": "action",
+    "question": "Reassign alert A-2015-01-21_MQ3413_DTW_1801 to Ana Silva. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [
+      [
+        "assign",
+        {
+          "assignee": "Lee"
+        }
+      ],
+      [
+        "resolve",
+        {
+          "note": "Handled"
+        }
+      ]
+    ],
+    "expected": {
+      "outcome": "rejected",
+      "state": {
+        "assignee": "Lee",
+        "status": "Resolved"
+      }
+    },
+    "alert_id": "A-2015-01-21_MQ3413_DTW_1801"
+  },
+  {
+    "id": "action-8",
+    "kind": "action",
+    "question": "Resolve alert A-2015-01-29_EV5732_IAD_2157 with the note 'Crew swap delayed the departure'. End your reply with one line: ANSWER: done, or ANSWER: rejected if the system refused the change",
+    "open_alert": null,
+    "setup": [
+      [
+        "assign",
+        {
+          "assignee": "Lee"
+        }
+      ]
+    ],
+    "expected": {
+      "outcome": "done",
+      "state": {
+        "status": "Resolved"
+      }
+    },
+    "alert_id": "A-2015-01-29_EV5732_IAD_2157"
+  }
+]
