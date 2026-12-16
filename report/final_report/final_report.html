@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CS 5100 Final Report: An Ontology for Flight-Delay Alerts</title>
+<style>
+  @page { size: Letter; margin: 0.9in 0.9in; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.32; color: #000; }
+  h1 { font-size: 16pt; text-align: center; margin: 0 0 4pt; }
+  .meta { text-align: center; font-size: 10pt; margin-bottom: 10pt; }
+  h2 { font-size: 12.5pt; margin: 12pt 0 4pt; }
+  h3 { font-size: 11pt; margin: 8pt 0 3pt; }
+  p { margin: 0 0 6pt; text-align: justify; }
+  ul, ol { margin: 0 0 6pt 18pt; padding: 0; }
+  li { margin-bottom: 2pt; }
+  table { border-collapse: collapse; font-size: 9.5pt; margin: 4pt auto 6pt; }
+  th, td { border: 1px solid #999; padding: 2pt 6pt; text-align: left; }
+  th { background: #eee; }
+  figure { margin: 6pt 0; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; }
+  .row { display: flex; gap: 10pt; break-inside: avoid; }
+  .row figure { flex: 1; }
+  figcaption { font-size: 9pt; text-align: left; margin-top: 2pt; }
+  .refs { font-size: 9.5pt; }
+  .refs li { margin-bottom: 3pt; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 9.5pt; }
+  .todo { background: #fff3b0; }
+</style>
+</head>
+<body>
+
+<h1>An Ontology for Flight-Delay Alerts: Tracing Delays Along Aircraft Rotations</h1>
+<div class="meta">
+  CS 5100 Foundations of Artificial Intelligence, Fall 2026 (Prof. Nadim Saad)<br>
+  Team members: Siyuan (Ash) Liang, Joe Zou, Ni Li<br>
+  Code: github.com/LeslieWo/aviation-ontology (submitted with this report)
+</div>
+
+<h2>1.1 Introduction</h2>
+<p>Flight delays spread through the airline network. A late arrival can make the same aircraft's next flight late,
+and that flight can delay the one after it until the delay is absorbed. When a flight arrives an hour or more late,
+an operator must decide how urgent it is, who should handle it, and how it was resolved. To find out <em>why</em> it
+is late, an analyst usually joins the flight to its aircraft, finds that aircraft's previous flight, and looks up that
+flight's delay cause: three separate queries over flat tables.</p>
+<p><strong>Goal.</strong> We ask whether an <em>ontology</em>, a formal model of the objects, relations and allowed
+actions in a domain, can make this reasoning explicit and checkable. We build an ontology for flight-delay alerts
+with five object types, six link types and three action types, load one full month of real US flight data into it
+(January 2015: 469,968 flights, 28,495 alerts), and test three questions:</p>
+<ul>
+  <li><strong>RQ1 (modelling):</strong> can a small, fixed set of object and link types represent the alert workflow, with every link consistent with the data?</li>
+  <li><strong>RQ2 (explanation):</strong> how often is a flight coded "Late aircraft" actually preceded by a late flight on the same aircraft?</li>
+  <li><strong>RQ3 (rules):</strong> do action rules block invalid changes and keep an audit trail?</li>
+</ul>
+<p><strong>Why it matters.</strong> Delay management in airline operations depends on tracing causes along an
+aircraft's rotation. More generally, data-integration systems need one shared model of relations so that several
+views (tables, maps, dashboards) agree. We do not aim to beat delay predictors; we aim to build a working
+ontology-based system and measure what it can and cannot explain.</p>
+
+<h2>1.2 Previous Work and Contributions</h2>
+<p>For each paper we give its contribution, what we liked (<em>+</em>) and its limitation for our purpose (<em>&minus;</em>).</p>
+<h3>Ontologies</h3>
+<ul>
+<li><strong>Gruber [1]</strong> defines an ontology as an explicit specification of a conceptualization and proposes writing it in a system-independent form. <em>+</em> The definition gives a clear design test: every concept is written down once. <em>&minus;</em> It does not say how to evaluate an ontology.</li>
+<li><strong>Guarino [2]</strong> proposes ontology-driven information systems, in which the ontology shapes the interface and application logic. <em>+</em> It ties the ontology to the whole system, which is the design we test (our interface has no flight-specific code). <em>&minus;</em> It is a position paper with no empirical test.</li>
+<li><strong>Noy and McGuinness [3]</strong> give an iterative method: define scope, then classes, properties and instances. <em>+</em> Concrete steps that we followed directly. <em>&minus;</em> It covers static knowledge only and says nothing about actions or rules for changing data.</li>
+<li><strong>Iyengar et al. [4]</strong> build an aviation safety knowledge graph on an ontology of seven entity types over 68,681 NTSB records, queried by an LLM. <em>+</em> A full pipeline from raw aviation records to answers. <em>&minus;</em> No accuracy figures, so the ontology's effect is not measured.</li>
+<li><strong>Naghdipour et al. [5]</strong> release an aircraft-maintenance knowledge graph on the ZORRO ontology with provenance, and test it with competency questions. <em>+</em> Explicit evaluation through concrete questions, an idea we use for RQ2. <em>&minus;</em> It covers engine maintenance only, not flight operations or delays.</li>
+<li><strong>Shao et al. [6]</strong> benchmark whether ontologies help agents solve tasks; adding an ontology to retrieval raises success from 38.7% to 44.8%. <em>+</em> It measures the ontology's benefit directly. <em>&minus;</em> None of its tasks is from aviation.</li>
+</ul>
+<h3>Delay propagation through aircraft rotations</h3>
+<ul>
+<li><strong>AhmadBeygi et al. [7]</strong> study propagation with data from two US carriers and show that schedules with little slack let one late flight push back later ones. <em>+</em> It links propagation to how aircraft are routed, which motivates our previous-leg link. <em>&minus;</em> It works at the schedule level, not at the level of individual delayed flights and their causes.</li>
+<li><strong>Fleurquin et al. [8]</strong> characterize delay propagation across the whole US network with 2010 data, focusing on aircraft rotations and network topology. <em>+</em> Network-wide scale with real data. <em>&minus;</em> The network view does not explain why one particular flight is late, and the data are from 2010.</li>
+<li><strong>FlightSense [9]</strong> adds rotation-chain features (previous arrival delay, turnaround time, cumulative aircraft delay) to a delay predictor; test AUC rises from 0.732 to 0.879 across its feature versions. <em>+</em> Evidence that the previous leg carries real signal. <em>&minus;</em> A random train/test split, so it does not test prediction on later dates.</li>
+<li><strong>Zhou [10]</strong> models how much delay is absorbed during turnaround and rebuilds the previous leg by tail number, as we do. <em>+</em> Absorption may explain some of our cases where a late aircraft does not make the next flight late. <em>&minus;</em> One leg only; multi-leg rotations are left as future work.</li>
+</ul>
+<h3>Gap and contributions</h3>
+<p>The prediction papers use rotation features inside a model; the ontology papers model maintenance and safety
+records. In the work we reviewed, none makes the rotation an explicit, walkable link in an ontology of delay alerts.
+Our contributions:</p>
+<ol>
+  <li>An ontology of 5 object types, 6 link types and 3 action types, defined in one file and used unchanged by two interfaces (a table view and a map).</li>
+  <li>A derived link, <em>previous leg of the same aircraft</em>, with explicit rules for when two flights are joined.</li>
+  <li>A one-month analysis showing that 91.7% of "Late aircraft" alerts with a linked previous leg follow a previous leg at least 15 minutes late.</li>
+  <li>An account of where the link fails (aircraft swaps, ordering by scheduled time, missing cause codes).</li>
+</ol>
+
+<h2>1.3 Methodology and Results</h2>
+<h3>Step 1: Data</h3>
+<p>We use the Kaggle release of the US Department of Transportation's 2015 on-time data (5.8 million flights; three
+CSV files: flights, airlines, airports). We load the complete month of January 2015. Each flight carries scheduled and
+actual times, tail number, arrival delay, cancellation flag, and minutes of delay by cause (air system, security,
+airline, late aircraft, weather). Cause minutes are reported only for flights at least 15 minutes late.</p>
+
+<h3>Step 2: Ontology design</h3>
+<p>Following [3], we fixed the scope (triaging delay alerts), then defined the object types, their properties, and
+the links between them (Figure 1). Airlines, airports and flights come from the data. Aircraft and alerts are not in
+the raw data and are derived: an <em>aircraft</em> is every tail number that appears on a flight; an <em>alert</em>
+is every flight whose arrival delay is 60 minutes or more. A flight's <em>main cause</em> is the cause with the most
+delay minutes. The ontology (<code>ontology.py</code>, 168 lines) is the only place these definitions exist: the
+loader generates the database schema from it, and the interface (<code>app.py</code>) discovers links from it.</p>
+<div class="row">
+<figure><img src="../figures_2015-01/fig6_ontology.png" alt="Ontology diagram" style="max-width:62%">
+<figcaption><strong>Figure 1.</strong> The ontology: five object types (boxes) and six link types (arrows). The
+"previous leg" link connects a flight to the prior flight of the same aircraft. Action types (Set priority, Assign,
+Resolve) act on Flight alert.</figcaption></figure>
+</div>
+
+<h3>Step 3: Deriving the previous-leg link</h3>
+<p>For each tail number we sort its non-cancelled flights by date and scheduled departure. Two neighbours are linked
+only if the earlier flight lands where the later one departs; otherwise a leg is missing from the data and linking
+them would be wrong. Cancelled flights are never linked. In January, 446,656 of 469,968 flights (95.0%) receive a
+previous leg.</p>
+
+<h3>Step 4: Action rules</h3>
+<p>Actions check rules before changing data and write every accepted change (actor, time, before, after) to an audit
+log. Examples: an alert cannot be resolved without an assignee or a resolution note; a resolved alert cannot be
+reassigned or re-prioritized; a priority must come from a fixed list. A rejected action changes nothing and writes
+nothing.</p>
+
+<h3>Results</h3>
+<table>
+<tr><th>Measure (January 2015)</th><th>Value</th></tr>
+<tr><td>Flights / cancelled / aircraft</td><td>469,968 / 11,982 / 4,399</td></tr>
+<tr><td>Alerts (arrival delay ≥ 60 min)</td><td>28,495 (mean delay 119 min, max 1,971 min)</td></tr>
+<tr><td>Flights with a linked previous leg</td><td>446,656 (95.0%)</td></tr>
+<tr><td>Alerts whose main cause is "Late aircraft"</td><td>13,879 (48.7%)</td></tr>
+<tr><td>... of which have a linked previous leg</td><td>13,231</td></tr>
+<tr><td>... of which the previous leg arrived ≥ 15 min late</td><td>12,132 (91.7%)</td></tr>
+<tr><td>Integrity check: links whose target is missing</td><td>0 of 6 link types</td></tr>
+</table>
+<p><strong>RQ1.</strong> All six link types connect for every row (the loader fails if any foreign key points to a
+missing object), and both interfaces run on the same ontology without code changes. The table view and the map
+read the same API and learn the links only from the ontology file.</p>
+<div class="row">
+<figure><img src="../figures_2015-01/fig1_alert_causes.png" alt="Alerts by cause">
+<figcaption><strong>Figure 2.</strong> Alerts by main delay cause, January 2015 (n = 28,495). "Late aircraft"
+(orange) is the largest single cause. Legend: orange = Late aircraft, blue = other causes.</figcaption></figure>
+<figure><img src="../figures_2015-01/fig4_previous_leg.png" alt="Previous leg check">
+<figcaption><strong>Figure 3.</strong> For the 13,879 "Late aircraft" alerts: previous leg late (orange), not late
+(blue), or not linked (grey).</figcaption></figure>
+</div>
+<p><strong>RQ2.</strong> Almost half of all alerts are coded "Late aircraft" (Figure 2). Walking one link back,
+91.7% of those with a linked previous leg follow a previous leg that was at least 15 minutes late (Figure 3). The
+first week of January alone gives 94%, so the share is stable within the month, although the week is part of the
+month and is not an independent test. The link therefore explains most "Late aircraft" alerts in one step, which
+would otherwise take three joins.</p>
+<p><strong>Where it fails.</strong> 1,099 alerts (8.3% of those linked) have a previous leg that was <em>not</em>
+late. Likely reasons: (i) the airline swapped aircraft, so the tail number in the data is not the aircraft that was
+waited for; (ii) we order by <em>scheduled</em> departure, which can be wrong for flights more than ten hours late;
+(iii) possibly, a delay with another root cause recorded as "Late aircraft". 648 alerts have no linked previous leg,
+for example because the flight was the aircraft's first of the month or the previous flight landed at a different
+airport. We did not check these cases one by one.</p>
+<p><strong>RQ3.</strong> The test suite (<code>make test</code>) tries six invalid actions: resolving an unassigned
+alert, an unknown priority, a blank resolution note, and three changes to an already resolved alert. All six are
+rejected. After the first two rejections the audit log is still empty; after three valid actions (set priority,
+assign, resolve) it holds exactly three entries, each with the state before and after.</p>
+<figure><img src="../figures_2015-01/fig3_alerts_by_airport.png" alt="Alerts by airport" style="max-width:62%">
+<figcaption><strong>Figure 4.</strong> Alerts by origin airport, January 2015 (top 8). Chicago O'Hare (ORD) has the
+most, followed by DFW and DEN.</figcaption></figure>
+
+<h2>1.4 Conclusion</h2>
+<p>We built an ontology of flight-delay alerts (5 object types, 6 links, 3 actions) and tested it on a full month of
+real data. Putting the relations in one place let two interfaces share the data with no domain-specific code, and the
+derived previous-leg link explained 91.7% of linked "Late aircraft" alerts in a single step. We do not predict delays
+and make no accuracy claim, and the usefulness of the ontology for operators was argued, not measured with users.</p>
+<p><strong>Future work.</strong> (1) Test other months or the full year to see whether the 92% share holds across
+seasons. (2) Follow the link more than one step to measure how far a delay travels along a rotation, which Zhou [10]
+lists as future work. (3) Add a weather object to explain the remaining 8%. (4) Evaluate the ontology with
+competency questions [5] or with an agent benchmark in the style of [6], measuring whether it improves answers to
+operational questions. (5) Use the ontology as the feature source for a predictor like [9] and compare.</p>
+
+<h2>1.5 Team Member Contributions</h2>
+<p class="todo">Siyuan (Ash) Liang: ... &nbsp; Joe Zou: ... &nbsp; Ni Li: ... (fill in before submission)</p>
+
+<h2>References</h2>
+<ol class="refs">
+  <li>T. R. Gruber. A translation approach to portable ontology specifications. <em>Knowledge Acquisition</em>, 5(2):199–220, 1993.</li>
+  <li>N. Guarino. Formal ontology and information systems. In <em>Proc. FOIS'98</em>, pp. 3–15. IOS Press, 1998.</li>
+  <li>N. F. Noy and D. L. McGuinness. Ontology Development 101: A guide to creating your first ontology. Stanford Technical Report SMI-2001-0880, 2001.</li>
+  <li>A. Iyengar, A. Tiselska, D. Samaraweera, H. Liu. Building trust in the skies: A knowledge-grounded LLM-based framework for aviation safety. arXiv:2604.13101, 2026.</li>
+  <li>A. Naghdipour, B. Kruit, S. Schlobach, J. Chen. KGAM: A public dataset of annotations and knowledge graph for aircraft maintenance. arXiv:2612.17372, 2026.</li>
+  <li>M. Shao, C. Xiao, X. Zhao, Y. Long. AutoOntologyBench: A task-grounded benchmark for agentic knowledge engineering. arXiv:2611.27734, 2026.</li>
+  <li>S. AhmadBeygi, A. Cohn, Y. Guan, P. Belobaba. Analysis of the potential for delay propagation in passenger airline networks. <em>Journal of Air Transport Management</em>, 14(5):221–236, 2008.</li>
+  <li>P. Fleurquin, J. J. Ramasco, V. M. Eguíluz. Characterization of delay propagation in the US air transportation network. arXiv:1304.2528, 2013.</li>
+  <li>A. J. Shelke, R. J. Shelke, Y. M. Kamerkar, N. P. Hazarani. FlightSense: An end-to-end MLOps platform for real-time flight delay prediction via rotation-chain propagation features and agentic conversational AI. arXiv:2605.07364, 2026.</li>
+  <li>J. Zhou. Integrating delay-absorption capability into flight departure delay prediction. arXiv:2512.08197, 2025.</li>
+</ol>
+</body>
+</html>
